@@ -189,6 +189,16 @@ paths:
             At most this version count (1 keeps releases with no other stored version). Not below
             `minVersions`.
           schema: { type: integer, minimum: 0 }
+        - name: obtainableFirst
+          in: query
+          description: >
+            true keeps only releases with a Vinyl format and orders them by obtainability ahead of
+            `sort`, which then applies within each level: first those with another version under the
+            same master on CD or File, then those with another version that is a reissue, repress or
+            remaster or a later vinyl, then the rest (including releases without a master). CDr,
+            unofficial and missing versions do not count, nor does the release's own format. Only
+            stored releases are looked at. As a filter it also narrows an enrichment run.
+          schema: { type: string, enum: ["true"] }
         - name: q
           in: query
           description: >

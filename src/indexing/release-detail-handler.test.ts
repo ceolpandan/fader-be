@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { createDb, type Db } from "../db/client";
+import { OBTAINABILITY } from "../db/obtainability";
 import { discogsTokens, enrichmentNotFound, enrichmentRuns, releaseRaw, releases } from "../db/schema";
 import { DiscogsNotFoundError, DiscogsTransientError } from "../discogs-client";
 import { NonRetryableError } from "../queue/discogs-queue";
@@ -111,6 +112,61 @@ describe("release_detail handler", () => {
 
     expect(row().numForSale).toBeNull();
     expect(row().numForSaleAt).toBeInstanceOf(Date);
+  });
+
+  describe("obtainability of the master's other versions", () => {
+    /** Release 2: a vinyl under master 10, whose level depends on what release 1 is stored as. */
+    const seedVinyl = () =>
+      db
+        .insert(releases)
+        .values({
+          id: 2,
+          title: "Vinyl",
+          genres: [],
+          styles: [],
+          formats: [{ name: "Vinyl", descriptions: [] }],
+          artists: [],
+          masterId: 10,
+        })
+        .run();
+    const levelOfVinyl = () =>
+      db.select({ level: releases.obtainability }).from(releases).where(eq(releases.id, 2)).get()!.level;
+    const fetch = (overrides: Partial<DiscogsRelease>) => {
+      getRelease.mockResolvedValueOnce(discogsRelease(overrides));
+      return handler()({ uid: "u1", releaseId: 1 }, { runId: "run1", jobId: 1 });
+    };
+    const aCd = { master_id: 10, formats: [{ name: "CD" }] } as Partial<DiscogsRelease>;
+
+    beforeEach(() => {
+      seedVinyl();
+    });
+
+    it("follows a fetched version", async () => {
+      await fetch(aCd);
+
+      expect(levelOfVinyl()).toBe(OBTAINABILITY.digital);
+    });
+
+    it("follows a release that leaves the master", async () => {
+      await fetch(aCd);
+      expect(levelOfVinyl()).toBe(OBTAINABILITY.digital);
+
+      await fetch({ ...aCd, master_id: 11 });
+
+      expect(levelOfVinyl()).toBe(OBTAINABILITY.noSign);
+    });
+
+    it("stops counting a version Discogs no longer has", async () => {
+      await fetch(aCd);
+      expect(levelOfVinyl()).toBe(OBTAINABILITY.digital);
+      getRelease.mockRejectedValueOnce(new DiscogsNotFoundError("gone"));
+
+      await expect(handler()({ uid: "u1", releaseId: 1, once: true }, { runId: "run1", jobId: 1 })).rejects.toThrow(
+        ReleaseMissingError,
+      );
+
+      expect(levelOfVinyl()).toBe(OBTAINABILITY.noSign);
+    });
   });
 
   describe("price currency (fader-ui#154)", () => {

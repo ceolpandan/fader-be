@@ -8,6 +8,7 @@ import type { Express } from "express";
 import { eq, inArray } from "drizzle-orm";
 import { createDb, type Db } from "../db/client";
 import { rebuildFilterOptions } from "../db/filter-options";
+import { refreshObtainability } from "../db/obtainability";
 import { refreshVersionCounts } from "../db/version-counts";
 import { fades, releases, userSettings, wantlistItems } from "../db/schema";
 import { DiscogsQueue } from "../queue/discogs-queue";
@@ -427,6 +428,84 @@ describe("GET /releases and /releases/filter-options", () => {
       expect(db.select({ n: releases.versionCount }).from(releases).where(eq(releases.id, 1)).get()).toEqual({ n: 1 });
     });
 
+    describe("obtainableFirst", () => {
+      const vinyl = format("Vinyl");
+
+      /**
+       * Vinyl on every level, titled so the title order runs against the level order. "Z repress"
+       * (1999) lifts "B reissued" by its tag, and is lifted by it as the later vinyl.
+       */
+      function seedLevels() {
+        seedRelease(1, "A no sign", { formats: vinyl, masterId: 10 });
+        seedRelease(2, "B reissued", { formats: vinyl, masterId: 20 });
+        seedRelease(3, "C digital", { formats: vinyl, masterId: 30 });
+        seedRelease(4, "D no master", { formats: vinyl });
+        seedRelease(5, "E digital", { formats: vinyl, masterId: 30, year: 1999 });
+        seedRelease(6, "Z repress", { formats: [{ name: "Vinyl", descriptions: ["Repress"] }], masterId: 20, year: 1999 });
+        seedRelease(7, "Z the CD", { formats: format("CD"), masterId: 30 });
+        refreshObtainability(db.$client);
+      }
+
+      it("lists digital first, then reissued, then the rest, each in the chosen sort", async () => {
+        seedLevels();
+
+        expect(titles((await get("/releases?obtainableFirst=true")).body)).toEqual([
+          "C digital",
+          "E digital",
+          "B reissued",
+          "Z repress",
+          "A no sign",
+          "D no master",
+        ]);
+        expect(titles((await get("/releases?obtainableFirst=true&sort=-title")).body)).toEqual([
+          "E digital",
+          "C digital",
+          "Z repress",
+          "B reissued",
+          "D no master",
+          "A no sign",
+        ]);
+      });
+
+      it("keeps the levels ahead of the rarity and styles sorts too", async () => {
+        seedLevels();
+
+        for (const sort of ["-rarity", "styles", "-rating"]) {
+          expect(titles((await get(`/releases?obtainableFirst=true&sort=${sort}`)).body).slice(0, 3)).toEqual([
+            "C digital",
+            "E digital",
+            "B reissued",
+          ]);
+        }
+      });
+
+      it("keeps only releases with a vinyl format, bundles included, beside the other filters", async () => {
+        seedRelease(1, "Vinyl", { formats: vinyl, year: 2001 });
+        seedRelease(2, "Bundle", { formats: [...format("CD"), ...vinyl], year: 2001 });
+        seedRelease(3, "CD only", { formats: format("CD"), year: 2001 });
+        seedRelease(4, "Old vinyl", { formats: vinyl, year: 1990 });
+
+        const res = await get("/releases?obtainableFirst=true&yearMin=2000");
+
+        expect(titles(res.body)).toEqual(["Bundle", "Vinyl"]);
+        expect(res.body.total).toBe(2);
+      });
+
+      it("leaves the list as it was when not asked for", async () => {
+        seedLevels();
+
+        expect(titles((await get("/releases")).body)).toEqual([
+          "A no sign",
+          "B reissued",
+          "C digital",
+          "D no master",
+          "E digital",
+          "Z repress",
+          "Z the CD",
+        ]);
+      });
+    });
+
     it("filters by track count, with 7+ meaning seven or more", async () => {
       const tracks = (n: number) =>
         Array.from({ length: n }, (_, i) => ({ position: String(i + 1), title: `T${i + 1}` }));
@@ -513,6 +592,7 @@ describe("GET /releases and /releases/filter-options", () => {
       ["minVersions=-1", "minVersions must be a non-negative integer"],
       ["maxVersions=1.5", "maxVersions must be a non-negative integer"],
       ["minVersions=5&maxVersions=2", "minVersions cannot be above maxVersions"],
+      ["obtainableFirst=false", "obtainableFirst must be true"],
       ["sort=bogus", "sort must be one of"],
     ])("400s on %s", async (query, message) => {
       const res = await get(`/releases?${query}`);

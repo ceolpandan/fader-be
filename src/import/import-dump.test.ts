@@ -105,6 +105,31 @@ describe("importDump", () => {
     db.close();
   });
 
+  it("ranks each release's obtainability by the versions the new database holds", async () => {
+    await importDump({ dumpPath: path.join(dir, "releases.xml"), outPath: path.join(dir, "old.sqlite") });
+    const old = new Database(path.join(dir, "old.sqlite"));
+    old.exec(
+      `INSERT INTO releases (id, title, genres, styles, formats, master_id, artists)
+       VALUES (99, 'Digital version', '["Electronic"]', '[]', '[{"name":"File","descriptions":[]}]', 1660109, '[]');`,
+    );
+    old.close();
+
+    await importDump({
+      dumpPath: path.join(dir, "releases.xml"),
+      outPath: path.join(dir, "new.sqlite"),
+      carryOverFrom: path.join(dir, "old.sqlite"),
+    });
+
+    const db = open("new.sqlite");
+    // Release 1 has a CD among its own formats, which lifts release 99 and not itself.
+    expect(db.prepare("SELECT id, obtainability FROM releases WHERE id IN (1, 3, 99) ORDER BY id").all()).toEqual([
+      { id: 1, obtainability: 0 },
+      { id: 3, obtainability: 2 },
+      { id: 99, obtainability: 0 },
+    ]);
+    db.close();
+  });
+
   it("reads a gzipped dump", async () => {
     fs.writeFileSync(path.join(dir, "releases.xml.gz"), zlib.gzipSync(DUMP));
 
