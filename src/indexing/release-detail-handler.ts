@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { refreshReleaseObtainability } from "../db/obtainability";
 import { discogsTokens, enrichmentNotFound, enrichmentRuns, releaseRaw, releases } from "../db/schema";
 import type { ReleaseDetailPayload } from "../db/schema";
 import { DiscogsNotFoundError } from "../discogs-client";
@@ -45,7 +46,9 @@ export function createReleaseDetailHandler(deps: ReleaseDetailHandlerDeps): JobH
 
     const row = mapDiscogsReleaseToRow(raw, new Date(), await accountCurrency(deps, uid, token));
     deps.db.transaction(() => {
+      const previousMasterId = masterIdOf(deps.db, row.id!);
       deps.db.insert(releases).values(row).onConflictDoUpdate({ target: releases.id, set: row }).run();
+      refreshReleaseObtainability(deps.db.$client, row.id!, previousMasterId);
       storeRaw(deps.db, raw, row.enrichedAt!);
     });
   };
@@ -101,9 +104,15 @@ function storeRaw(db: Db, raw: DiscogsRelease, fetchedAt: Date): void {
   db.insert(releaseRaw).values(values).onConflictDoUpdate({ target: releaseRaw.releaseId, set: values }).run();
 }
 
+/** The master a stored release is under; null without one, or when it is not stored. */
+function masterIdOf(db: Db, releaseId: number): number | null {
+  return db.select({ masterId: releases.masterId }).from(releases).where(eq(releases.id, releaseId)).get()?.masterId ?? null;
+}
+
 function markMissing(db: Db, runId: string, releaseId: number): void {
   db.transaction(() => {
     db.update(releases).set({ missingAt: new Date() }).where(eq(releases.id, releaseId)).run();
+    refreshReleaseObtainability(db.$client, releaseId, null);
     if (db.select({ id: enrichmentRuns.id }).from(enrichmentRuns).where(eq(enrichmentRuns.id, runId)).get()) {
       db.insert(enrichmentNotFound).values({ runId, releaseId }).onConflictDoNothing().run();
     }

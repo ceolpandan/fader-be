@@ -59,6 +59,7 @@ describe("releases table", () => {
       enrichedAt: null,
       missingAt: null,
       versionCount: 1,
+      obtainability: 2,
       artistSort: "The Persuader",
       formatSort: "Vinyl",
     });

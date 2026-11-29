@@ -24,6 +24,10 @@ _Avoid_: Album, group
 How many stored releases share a release's master (1 without a master), which is how many releases fading its master clears. Stored on the release (`version_count`) and counted by the importer, not by Discogs. Explore sorts by it with `sort=-versions` and filters on it with `minVersions` and `maxVersions`.
 _Avoid_: Edition count, master size
 
+**Obtainability**:
+How likely the music of a release can be had without buying that pressing, judged by the **other** versions under its master: **Digital** (one is on CD or File), else **Reissued** (one is a reissue, repress or remaster, or a vinyl of a later year), else **No sign** (also every release without a master), which is not proof there is no other way. CDr, unofficial and missing versions count for nothing, and neither do prices, tracklists, digital stores or the release's own formats. Stored on the release (`obtainability`) and worked out from stored releases only. `obtainableFirst=true` keeps vinyl and lists by it, the chosen sort applying within each level. See `docs/adr/0013-obtainability.md`.
+_Avoid_: Accessibility (that is WCAG), Availability (that is copies for sale), rarity (that is wants per have)
+
 **Release detail**:
 What we show about one release beyond its grid row: title, artists, tracklist and video links.
 _Avoid_: Release info, release page

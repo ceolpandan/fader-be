@@ -297,6 +297,12 @@ export function parseReleaseQuery(
   const noStyles = req.query.noStyles;
   if (noStyles !== undefined && noStyles !== "true") return { error: "noStyles must be true" };
 
+  const obtainableFirstParam = req.query.obtainableFirst;
+  if (obtainableFirstParam !== undefined && obtainableFirstParam !== "true") {
+    return { error: "obtainableFirst must be true" };
+  }
+  const obtainableFirst = obtainableFirstParam === "true";
+
   const scrape = parseOptionalInt(req.query.scrape, "scrape");
   if (scrape.error) return { error: scrape.error };
 
@@ -372,10 +378,24 @@ export function parseReleaseQuery(
   if (minVersions.value !== undefined) filters.push(gte(releases.versionCount, minVersions.value));
   if (maxVersions.value !== undefined) filters.push(lte(releases.versionCount, maxVersions.value));
 
+  // Obtainable first is for finding another way to music whose vinyl is dear, so it lists vinyl only.
+  if (obtainableFirst) filters.push(hasAny("format", ["Vinyl"]));
+
   const styleCombinations = styleCombinationsFilter({
     include: mergeStyles ? dedupeCombinations([...style.map((s) => [s]), ...includeCombinations]) : includeCombinations,
     only: parseStyleCombinations(req.query.onlyStyleCombo),
     exclude: parseStyleCombinations(req.query.excludeStyleCombo),
+  });
+
+  /** The result for a sort; with obtainable first, the levels come ahead of it. */
+  const sortedBy = (sort: SQL[]) => ({
+    query: {
+      page,
+      pageSize,
+      filters,
+      styleCombinations,
+      orderBy: obtainableFirst ? [asc(releases.obtainability), ...sort] : sort,
+    },
   });
 
   if (sortField === "rarity") {
@@ -383,14 +403,12 @@ export function parseReleaseQuery(
     // more haves than the ceiling, have no rank and go last; ties go to the one more wanted.
     const unranked = sql`(${releases.haveCount} IS NULL OR ${releases.wantCount} IS NULL OR ${releases.haveCount} > ${rarityHaveMax})`;
     const ratio = sql`${releases.wantCount} * 1.0 / MAX(${releases.haveCount}, 1)`;
-    const orderBy = [unranked, sql`${ratio} DESC`, desc(releases.wantCount), asc(releases.title), sql`${releases.id}`];
-    return { query: { page, pageSize, filters, styleCombinations, orderBy } };
+    return sortedBy([unranked, sql`${ratio} DESC`, desc(releases.wantCount), asc(releases.title), sql`${releases.id}`]);
   }
 
   if (sortField === "styles") {
     // The fewest styles first; ties fall back to the title.
-    const orderBy = [sql`json_array_length(${releases.styles})`, asc(releases.title), sql`${releases.id}`];
-    return { query: { page, pageSize, filters, styleCombinations, orderBy } };
+    return sortedBy([sql`json_array_length(${releases.styles})`, asc(releases.title), sql`${releases.id}`]);
   }
 
   const orderExpr = sortColumn(sortField);
@@ -401,7 +419,5 @@ export function parseReleaseQuery(
       : sortField === "tracks"
         ? [sql`${releases.trackCount} = 0`]
         : [];
-  const orderBy = [...nullsLast, isDescending ? desc(orderExpr) : asc(orderExpr), sql`${releases.id}`];
-
-  return { query: { page, pageSize, filters, styleCombinations, orderBy } };
+  return sortedBy([...nullsLast, isDescending ? desc(orderExpr) : asc(orderExpr), sql`${releases.id}`]);
 }

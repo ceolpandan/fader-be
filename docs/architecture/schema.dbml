@@ -23,6 +23,7 @@ table releases {
   enriched_at integer
   missing_at integer
   version_count integer [not null, default: 1]
+  obtainability integer [not null, default: 2]
   track_count integer
   artist_sort text
   format_sort text

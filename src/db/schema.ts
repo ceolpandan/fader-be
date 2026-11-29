@@ -78,6 +78,12 @@ export const releases = sqliteTable(
      * master clears. Counted by `refreshVersionCounts`, which the importer runs after the load.
      */
     versionCount: integer("version_count").notNull().default(1),
+    /**
+     * How likely the music can be had without buying this pressing, by the other versions under
+     * its master (`OBTAINABILITY`, the lower the likelier; the default is "no sign"). Kept by
+     * `refreshObtainability` after an import and `refreshReleaseObtainability` after a fetch.
+     */
+    obtainability: integer("obtainability").notNull().default(2),
     trackCount: integer("track_count").generatedAlwaysAs(sql`json_array_length(tracklist)`, { mode: "virtual" }),
     artistSort: text("artist_sort").generatedAlwaysAs(sql`json_extract(artists, '$[0].name')`, { mode: "virtual" }),
     formatSort: text("format_sort").generatedAlwaysAs(sql`json_extract(formats, '$[0].name')`, { mode: "virtual" }),
