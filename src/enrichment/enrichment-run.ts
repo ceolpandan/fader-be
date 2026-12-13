@@ -65,9 +65,9 @@ interface Scope {
 function scopeOf(db: Db, uid: string, query: string, fresh: boolean): Scope | RunScopeError {
   const parsed = parseReleaseQuery({ query: queryObject(query) }, DEFAULT_RARITY_HAVE_MAX, uid);
   if ("error" in parsed) return parsed;
-  const { filters, styleCombinations } = parsed.query;
+  const { filters, combinations } = parsed.query;
 
-  const inScope = [isNotFadedFor(uid), ...filters, ...(styleCombinations ? [styleCombinations] : [])];
+  const inScope = [isNotFadedFor(uid), ...filters, ...(combinations ? [combinations] : [])];
   if (!fresh) inScope.push(isNotMissing);
 
   const toFetch = [...inScope];

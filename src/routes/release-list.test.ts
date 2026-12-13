@@ -682,6 +682,50 @@ describe("GET /releases and /releases/filter-options", () => {
     });
   });
 
+  describe("genreCombo", () => {
+    function seedGenres() {
+      seedRelease(1, "Electronic Jazz", { genres: ["Electronic", "Jazz"] });
+      seedRelease(2, "Electronic Jazz Rock", { genres: ["Electronic", "Jazz", "Rock"], styles: ["Dub"] });
+      seedRelease(3, "Electronic only", { genres: ["Electronic"], styles: ["Dub"] });
+      seedRelease(4, "Jazz Rock", { genres: ["Jazz", "Rock"] });
+      seedRelease(5, "Untagged");
+    }
+
+    it("keeps releases that have every genre of a combination", async () => {
+      seedGenres();
+      const res = await get("/releases?genreCombo=Electronic,Jazz&sort=title");
+      expect(titles(res.body)).toEqual(["Electronic Jazz", "Electronic Jazz Rock"]);
+      expect(res.body.total).toBe(2);
+    });
+
+    it("keeps releases matching any of several combinations or included genres", async () => {
+      seedGenres();
+      const several = await get("/releases?genreCombo=Electronic,Jazz&genreCombo=Jazz,Rock&sort=title");
+      expect(titles(several.body)).toEqual(["Electronic Jazz", "Electronic Jazz Rock", "Jazz Rock"]);
+      const withGenre = await get("/releases?genre=Rock&genreCombo=Electronic,Jazz&sort=title");
+      expect(titles(withGenre.body)).toEqual(["Electronic Jazz", "Electronic Jazz Rock", "Jazz Rock"]);
+    });
+
+    it("onlyGenreCombo keeps releases with exactly those genres and no others", async () => {
+      seedGenres();
+      const res = await get("/releases?onlyGenreCombo=Jazz,Electronic");
+      expect(titles(res.body)).toEqual(["Electronic Jazz"]);
+    });
+
+    it("excludeGenreCombo drops releases that have every genre of it, keeping those with only some", async () => {
+      seedGenres();
+      const res = await get("/releases?excludeGenreCombo=Electronic,Jazz&sort=title");
+      expect(titles(res.body)).toEqual(["Electronic only", "Jazz Rock", "Untagged"]);
+      expect(res.body.total).toBe(3);
+    });
+
+    it("ANDs with the style combinations", async () => {
+      seedGenres();
+      const res = await get("/releases?genreCombo=Electronic,Jazz&styleCombo=Dub");
+      expect(titles(res.body)).toEqual(["Electronic Jazz Rock"]);
+    });
+  });
+
   describe("GET /releases/filter-options", () => {
     it("lists the values of each category, most common first, whatever the filters or fades", async () => {
       seedRelease(1, "R1", { country: "UK", genres: ["Rock", "Pop"], styles: ["Prog Rock"], formats: format("Vinyl") });
