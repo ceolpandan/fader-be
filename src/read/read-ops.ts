@@ -21,8 +21,8 @@ function listReleases(db: Db, input: { query: Record<string, unknown>; uid: stri
   const { uid } = input;
   const parsed = parseReleaseQuery({ query: input.query as never }, rarityHaveMaxOf(db, uid), uid);
   if ("error" in parsed) return { error: parsed.error };
-  const { page, pageSize, styleCombinations, orderBy } = parsed.query;
-  const filters = styleCombinations ? [...parsed.query.filters, styleCombinations] : parsed.query.filters;
+  const { page, pageSize, combinations, orderBy } = parsed.query;
+  const filters = combinations ? [...parsed.query.filters, combinations] : parsed.query.filters;
 
   const countReleases = (...where: SQL[]): number =>
     db

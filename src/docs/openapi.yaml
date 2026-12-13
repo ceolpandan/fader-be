@@ -25,6 +25,9 @@ paths:
         - name: pageSize
           in: query
           schema: { type: integer, default: 50 }
+        - $ref: "#/components/parameters/GenreCombo"
+        - $ref: "#/components/parameters/OnlyGenreCombo"
+        - $ref: "#/components/parameters/ExcludeGenreCombo"
         - $ref: "#/components/parameters/StyleCombo"
         - $ref: "#/components/parameters/OnlyStyleCombo"
         - $ref: "#/components/parameters/ExcludeStyleCombo"
@@ -2015,6 +2018,42 @@ components:
       in: query
       description: Comma-separated format names; keeps releases whose formats are all in the list
       schema: { type: string }
+    GenreCombo:
+      name: genreCombo
+      in: query
+      description: >
+        A genre combination: comma-separated genre names a release must all have.
+        Repeat the parameter for several combinations; a release passes when it
+        matches any one of them. Genres given in `genre` count as one-genre
+        combinations alongside these, so a release passes when it has any of
+        those genres or matches any combination.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { type: string }
+    OnlyGenreCombo:
+      name: onlyGenreCombo
+      in: query
+      description: >
+        Like genreCombo, but the release must have exactly those genres and no others. Repeat
+        the parameter for several combinations; a release passes when it matches any one of them.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { type: string }
+    ExcludeGenreCombo:
+      name: excludeGenreCombo
+      in: query
+      description: >
+        A genre combination to leave out: releases that have every one of these genres are
+        dropped. Repeat the parameter for several combinations; a release must match none.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { type: string }
     StyleCombo:
       name: styleCombo
       in: query

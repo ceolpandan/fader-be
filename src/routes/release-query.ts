@@ -58,31 +58,39 @@ function hasOnly(kind: SideTable, values: string[]): SQL {
   return sql`(EXISTS (${sideRow(kind, sql`1`)}) AND NOT EXISTS (${sideRow(kind, sql`${side.value} NOT IN (${inList(values)})`)}))`;
 }
 
-/** The release has every style in the combination. */
-function hasAllStyles(styles: string[]): SQL {
-  const each = styles.map((v) => sql`EXISTS (${sideRow("style", sql`${releaseStyles.style} = ${v}`)})`);
+/** The categories a combination can be made of; a release can have several values of each. */
+type CombinationKind = "genre" | "style";
+
+/** The release has every value in the combination. */
+function hasAll(kind: CombinationKind, values: string[]): SQL {
+  const each = values.map((v) => sql`EXISTS (${sideRow(kind, sql`${SIDE_TABLES[kind].value} = ${v}`)})`);
   return sql`(${sql.join(each, sql` AND `)})`;
 }
 
-/** The release has exactly the styles of the combination: every one of them and no other. */
-function hasExactlyStyles(styles: string[]): SQL {
-  return sql`(${hasAllStyles(styles)} AND ${hasOnly("style", styles)})`;
+/** The release has exactly the values of the combination: every one of them and no other. */
+function hasExactly(kind: CombinationKind, values: string[]): SQL {
+  return sql`(${hasAll(kind, values)} AND ${hasOnly(kind, values)})`;
 }
 
 /**
- * The combinations condition: the release matches at least one `include` combination, at least
- * one `only` combination, and none of the `exclude` ones. Each group that is given must hold.
+ * The conditions of one kind's combinations: the release matches at least one `include`
+ * combination, at least one `only` combination, and none of the `exclude` ones. Each group that
+ * is given must hold.
  */
-function styleCombinationsFilter(groups: { include: string[][]; only: string[][]; exclude: string[][] }): SQL | null {
+function combinationConditions(
+  kind: CombinationKind,
+  groups: { include: string[][]; only: string[][]; exclude: string[][] },
+): SQL[] {
   const conditions: SQL[] = [];
-  if (groups.include.length > 0) conditions.push(sql`(${sql.join(groups.include.map(hasAllStyles), sql` OR `)})`);
-  if (groups.only.length > 0) conditions.push(sql`(${sql.join(groups.only.map(hasExactlyStyles), sql` OR `)})`);
-  for (const styles of groups.exclude) conditions.push(sql`NOT ${hasAllStyles(styles)}`);
-  return conditions.length > 0 ? sql`(${sql.join(conditions, sql` AND `)})` : null;
+  const anyOf = (each: SQL[]) => sql`(${sql.join(each, sql` OR `)})`;
+  if (groups.include.length > 0) conditions.push(anyOf(groups.include.map((values) => hasAll(kind, values))));
+  if (groups.only.length > 0) conditions.push(anyOf(groups.only.map((values) => hasExactly(kind, values))));
+  for (const values of groups.exclude) conditions.push(sql`NOT ${hasAll(kind, values)}`);
+  return conditions;
 }
 
-/** Each `styleCombo` occurrence as a list of styles; empty ones dropped, identical ones (in any order) deduped. */
-function parseStyleCombinations(value: unknown): string[][] {
+/** Each occurrence of a combination param as a list of values; empty ones dropped, identical ones (in any order) deduped. */
+function parseCombinations(value: unknown): string[][] {
   const occurrences = Array.isArray(value) ? value : [value];
   return dedupeCombinations(occurrences.map((occurrence) => parseCommaSeparated(occurrence)));
 }
@@ -91,12 +99,12 @@ function dedupeCombinations(candidates: string[][]): string[][] {
   const seen = new Set<string>();
   const combinations: string[][] = [];
   for (const candidate of candidates) {
-    const styles = [...new Set(candidate)];
-    if (styles.length === 0) continue;
-    const key = JSON.stringify([...styles].sort());
+    const values = [...new Set(candidate)];
+    if (values.length === 0) continue;
+    const key = JSON.stringify([...values].sort());
     if (seen.has(key)) continue;
     seen.add(key);
-    combinations.push(styles);
+    combinations.push(values);
   }
   return combinations;
 }
@@ -169,10 +177,11 @@ export interface ReleaseQuery {
   /** Conditions on `releases` for the filters; AND them with the endpoint's own scope. */
   filters: SQL[];
   /**
-   * The style combinations condition, when `styleCombo` is given. Kept out of `filters` so the
-   * facets, whose counts ignore combinations, don't pick it up; the listing endpoints AND it in.
+   * The genre and style combinations condition, when a combination param is given. Kept out of
+   * `filters` so the facets, whose counts ignore combinations, don't pick it up; the listing
+   * endpoints AND it in.
    */
-  styleCombinations: SQL | null;
+  combinations: SQL | null;
   /** ORDER BY terms, with the release id as the final tie-break. */
   orderBy: SQL[];
 }
@@ -316,12 +325,24 @@ export function parseReleaseQuery(
   if (search.length > 0) filters.push(searchFilter(search));
   if (scrape.value !== undefined) filters.push(scrapeFilter(scrape.value, uid));
   if (seller.length > 0) filters.push(sellerFilter(seller));
-  if (genre.length > 0) filters.push(hasAny("genre", genre));
-  // With include combinations given, the included styles join them as one-style combinations (an OR);
-  // without, they stay a plain filter, which the facets count.
-  const includeCombinations = parseStyleCombinations(req.query.styleCombo);
-  const mergeStyles = style.length > 0 && includeCombinations.length > 0;
-  if (style.length > 0 && !mergeStyles) filters.push(hasAny("style", style));
+  const combinationFilters: SQL[] = [];
+  // With include combinations given, the included values join them as one-value combinations (an
+  // OR); without, they stay a plain filter, which the facets count.
+  for (const { kind, included, includeParam, onlyParam, excludeParam } of [
+    { kind: "genre", included: genre, includeParam: "genreCombo", onlyParam: "onlyGenreCombo", excludeParam: "excludeGenreCombo" },
+    { kind: "style", included: style, includeParam: "styleCombo", onlyParam: "onlyStyleCombo", excludeParam: "excludeStyleCombo" },
+  ] as const) {
+    const include = parseCombinations(req.query[includeParam]);
+    const merge = included.length > 0 && include.length > 0;
+    if (included.length > 0 && !merge) filters.push(hasAny(kind, included));
+    combinationFilters.push(
+      ...combinationConditions(kind, {
+        include: merge ? dedupeCombinations([...included.map((v) => [v]), ...include]) : include,
+        only: parseCombinations(req.query[onlyParam]),
+        exclude: parseCombinations(req.query[excludeParam]),
+      }),
+    );
+  }
   if (format.length > 0) filters.push(hasAny("format", format));
   if (onlyGenre.length > 0) filters.push(hasOnly("genre", onlyGenre));
   if (onlyStyle.length > 0) filters.push(hasOnly("style", onlyStyle));
@@ -381,11 +402,7 @@ export function parseReleaseQuery(
   // Obtainable first is for finding another way to music whose vinyl is dear, so it lists vinyl only.
   if (obtainableFirst) filters.push(hasAny("format", ["Vinyl"]));
 
-  const styleCombinations = styleCombinationsFilter({
-    include: mergeStyles ? dedupeCombinations([...style.map((s) => [s]), ...includeCombinations]) : includeCombinations,
-    only: parseStyleCombinations(req.query.onlyStyleCombo),
-    exclude: parseStyleCombinations(req.query.excludeStyleCombo),
-  });
+  const combinations = combinationFilters.length > 0 ? sql`(${sql.join(combinationFilters, sql` AND `)})` : null;
 
   /** The result for a sort; with obtainable first, the levels come ahead of it. */
   const sortedBy = (sort: SQL[]) => ({
@@ -393,7 +410,7 @@ export function parseReleaseQuery(
       page,
       pageSize,
       filters,
-      styleCombinations,
+      combinations,
       orderBy: obtainableFirst ? [asc(releases.obtainability), ...sort] : sort,
     },
   });
