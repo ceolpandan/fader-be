@@ -3470,7 +3470,7 @@ components:
       type: object
       description: >
         Served from our own database.
-      required: [id, title, year, country, thumb, lowestPrice, lowestPriceCurrency, formats, masterId, ratingAverage, ratingCount, versionCount, enriched, artists, labels, tracklist, videos]
+      required: [id, title, year, country, thumb, numForSale, lowestPrice, lowestPriceCurrency, formats, masterId, ratingAverage, ratingCount, versionCount, enriched, artists, labels, tracklist, videos]
       properties:
         id: { type: integer }
         title: { type: string }
@@ -3480,6 +3480,10 @@ components:
           type: string
           nullable: true
           description: Cover thumbnail URL on Discogs; null until enriched, or when Discogs has none.
+        numForSale:
+          type: integer
+          nullable: true
+          description: Copies for sale on Discogs when the release was last fetched; null until then.
         lowestPrice:
           type: number
           nullable: true

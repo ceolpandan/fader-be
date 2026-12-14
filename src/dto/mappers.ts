@@ -11,6 +11,7 @@ export function mapReleaseRowToDto(row: typeof releases.$inferSelect): ReleaseDe
     year: row.year,
     country: row.country,
     thumb: row.thumb,
+    numForSale: row.numForSale,
     ...shownPrice(row.lowestPrice, row.lowestPriceCurrency),
     genres: row.genres,
     styles: row.styles,
