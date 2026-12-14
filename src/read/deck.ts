@@ -291,13 +291,12 @@ interface ParsedDeckQuery {
 function parseSelection(
   query: Record<string, unknown>,
   uid: string,
-  rarityHaveMax: number,
 ): { where: SQL[]; drivers: Driver[]; obtainableFirst: boolean; revisit: boolean } | { error: string } {
   if (query.passed !== undefined && query.passed !== "only") return { error: "passed must be only" };
   // The Revisit deck: the passed releases of the selection, led by the collector's passes.
   const revisit = query.passed === "only";
   const filterQuery = Object.fromEntries(Object.entries(query).filter(([name]) => !DECK_PARAMS.includes(name)));
-  const parsed = parseReleaseQuery({ query: filterQuery as never }, rarityHaveMax, uid);
+  const parsed = parseReleaseQuery({ query: filterQuery as never }, uid);
   if ("error" in parsed) return parsed;
   const { filters, combinations } = parsed.query;
   return {
@@ -319,7 +318,6 @@ function parseSelection(
 function parseDeckQuery(
   query: Record<string, unknown>,
   uid: string,
-  rarityHaveMax: number,
   /** The start a cursor was read from, used when the request gives none. */
   cursorStart: number | null,
 ): { query: ParsedDeckQuery } | { error: string } {
@@ -338,7 +336,7 @@ function parseDeckQuery(
     }
   }
 
-  const selection = parseSelection(query, uid, rarityHaveMax);
+  const selection = parseSelection(query, uid);
   if ("error" in selection) return selection;
   return { query: { sort, start, ...selection } };
 }
@@ -363,7 +361,7 @@ export function readDeck(
     cursor = typeof query.cursor === "string" ? decodeCursor(query.cursor) : null;
     if (!cursor) return { error: "cursor is not valid" };
   }
-  const parsed = parseDeckQuery(query, uid, rarityHaveMax, cursor?.start ?? null);
+  const parsed = parseDeckQuery(query, uid, cursor?.start ?? null);
   if ("error" in parsed) return parsed;
   const { sort, start, obtainableFirst, where } = parsed.query;
   const drivers = options.leads === false ? [] : parsed.query.drivers;
@@ -432,8 +430,8 @@ export type ReleaseCountResult = { error: string } | { count: ReleaseCountDto };
  * How many releases the deck holds: `GET /releases/count`. A full count, so it runs beside the
  * first batch. Led by the selection's smallest filter when that is small enough to beat a scan.
  */
-export function countDeck(db: Db, query: Record<string, unknown>, uid: string, rarityHaveMax: number): ReleaseCountResult {
-  const selection = parseSelection(query, uid, rarityHaveMax);
+export function countDeck(db: Db, query: Record<string, unknown>, uid: string): ReleaseCountResult {
+  const selection = parseSelection(query, uid);
   if ("error" in selection) return selection;
   const lead = smallestLead(db, selection.drivers, COUNT_LEAD_MAX);
   const where = lead && lead.size <= COUNT_LEAD_MAX ? [...selection.where, isIn(lead.driver)] : selection.where;

@@ -33,7 +33,7 @@ The default order of Explore's deck: a fixed ring of every release, entered at a
 _Avoid_: Random, randomise (nothing is drawn per request)
 
 **Release detail**:
-What we show about one release beyond its grid row: title, artists, tracklist and video links.
+What we show about one release on its release card: title, artists, tracklist and video links.
 _Avoid_: Release info, release page
 
 **Video link**:
@@ -117,7 +117,7 @@ A release the collector already has (it is in their **Collection**) or wants (it
 _Avoid_: Owned, excluded, blocked
 
 **Pass**:
-A collector's decision to move on from a release in Explore without fading it. Stored per collector and exact-release (like **Hidden**, unlike a **Fade**), it applies in every selection: a passed release stays out of decks until a deck runs out, when the collector can revisit the passed releases matching the selection. Revisiting keeps the pass until the release is faded or unpassed; a fade covering it, a **Blind buy** or a **Wantlist** add ends it. The Revisit deck is `GET /releases/deck?passed=only`. Stored in `passes`. Not undoable from a toast; unpass from History. fader-ui#167, fader-ui `docs/adr/0006-decisions-and-history.md`.
+A collector's decision to move on from a release in Explore without fading it. Stored per collector and exact-release (like **Hidden**, unlike a **Fade**), it applies in every selection: a passed release stays out of decks until a deck runs out, when the collector can revisit the passed releases matching the selection. Revisiting keeps the pass until the release is faded or unpassed; a fade covering it, a **Blind buy** or a **Wantlist** add ends it. The Revisit deck is `GET /releases/deck?passed=only`. Stored in `passes`. Not undoable from a toast; unpass by pressing Pass again on its card (Previous in the deck goes back to it) or from History. fader-ui#167, fader-ui `docs/adr/0006-decisions-and-history.md`.
 _Avoid_: Skip (a queue word), next, dismiss, ignore
 
 **Unpass**:

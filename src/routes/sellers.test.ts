@@ -295,7 +295,7 @@ describe("sellers routes", () => {
     });
   });
 
-  describe("GET /releases?seller=", () => {
+  describe("the seller filter (GET /releases/deck?seller=)", () => {
     it("keeps the releases the seller lists for sale now, not sold ones or other sellers'", async () => {
       seedRelease(1, "Listed");
       seedRelease(2, "Sold");
@@ -307,11 +307,11 @@ describe("sellers routes", () => {
       seedItem("beta", 2, "sold");
       seedItem("gamma", 3);
 
-      const res = await get("/releases?seller=beta");
+      const res = await get("/releases/deck?seller=beta");
 
       expect(res.status).toBe(200);
       expect(res.body.items.map((item: { title: string }) => item.title)).toEqual(["Listed"]);
-      expect(res.body.total).toBe(1);
+      expect((await get("/releases/count?seller=beta")).body.total).toBe(1);
     });
 
     it("combines with the other filters", async () => {
@@ -321,7 +321,7 @@ describe("sellers routes", () => {
       seedItem("beta", 1);
       seedItem("beta", 2);
 
-      const res = await get("/releases?seller=beta&q=Also");
+      const res = await get("/releases/deck?seller=beta&q=Also");
 
       expect(res.body.items.map((item: { title: string }) => item.title)).toEqual(["Also listed"]);
     });

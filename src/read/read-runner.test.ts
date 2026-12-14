@@ -26,22 +26,22 @@ describe("worker read runner", () => {
     for (const suffix of ["", "-journal", "-wal", "-shm"]) fs.rmSync(dbPath + suffix, { force: true });
   });
 
-  it("lists releases on a worker thread's own connection", async () => {
-    const result = await runner.run("listReleases", { query: { q: "persuader" }, uid: "u1" });
+  it("reads on a worker thread's own connection", async () => {
+    const result = await runner.run("releaseDeck", { query: { q: "persuader" }, uid: "u1" });
 
-    expect(result).toMatchObject({ page: { total: 1, items: [{ releaseId: 1, title: "Stockholm" }] } });
+    expect(result).toMatchObject({ deck: { items: [{ id: 1, title: "Stockholm" }] } });
   });
 
   it("returns a validation error instead of throwing", async () => {
-    expect(await runner.run("listReleases", { query: { page: "0" }, uid: "u1" })).toEqual({
-      error: "page must be a positive integer",
+    expect(await runner.run("releaseDeck", { query: { yearMin: "x" }, uid: "u1" })).toEqual({
+      error: "yearMin must be an integer",
     });
   });
 
   it("drops a call that is aborted while it waits for a worker", async () => {
     const abort = new AbortController();
-    const running = runner.run("listReleases", { query: {}, uid: "u1" });
-    const waiting = runner.run("listReleases", { query: {}, uid: "u1" }, { signal: abort.signal });
+    const running = runner.run("releaseDeck", { query: {}, uid: "u1" });
+    const waiting = runner.run("releaseDeck", { query: {}, uid: "u1" }, { signal: abort.signal });
     abort.abort();
 
     await expect(waiting).rejects.toThrow(/Aborted/);
