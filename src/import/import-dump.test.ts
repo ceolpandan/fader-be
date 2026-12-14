@@ -218,6 +218,7 @@ describe("importDump", () => {
     const old = new Database(path.join(dir, "old.sqlite"));
     old.exec(`
       DROP INDEX releases_rating_idx;
+      DROP INDEX releases_deck_rating_idx;
       ALTER TABLE releases DROP COLUMN rating_average;
       ALTER TABLE releases DROP COLUMN rating_count;
       ALTER TABLE releases DROP COLUMN enriched_at;

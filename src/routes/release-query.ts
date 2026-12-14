@@ -16,7 +16,7 @@ type SortField = (typeof SORT_FIELDS)[number];
 // Rarity only has a descending order (the rarest first), and styles only an ascending one (the fewest first).
 const SORT_OPTIONS = [...SORT_FIELDS.flatMap((field) => [field, `-${field}`]), "-rarity", "styles"] as string[];
 
-function parseCommaSeparated(value: unknown): string[] {
+export function parseCommaSeparated(value: unknown): string[] {
   if (typeof value !== "string" || value.length === 0) return [];
   return value
     .split(",")

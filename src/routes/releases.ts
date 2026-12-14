@@ -62,6 +62,30 @@ export function createReleasesRouter(deps: ReleasesRouterDeps): Router {
     res.json(result.page);
   });
 
+  /** One batch of Explore's deck, after `cursor` (fader-ui docs/adr/0005-explore-is-a-deck.md). */
+  router.get("/deck", async (req, res) => {
+    const abort = new AbortController();
+    res.on("close", () => abort.abort());
+    const result = await deps.readRunner.run("releaseDeck", { query: { ...req.query }, uid: req.user!.uid }, { signal: abort.signal });
+    if ("error" in result) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json(result.deck);
+  });
+
+  /** How many releases the deck of the selection holds; a full count, so the UI asks for it beside the first batch. */
+  router.get("/count", async (req, res) => {
+    const abort = new AbortController();
+    res.on("close", () => abort.abort());
+    const result = await deps.readRunner.run("countReleases", { query: { ...req.query }, uid: req.user!.uid }, { signal: abort.signal });
+    if ("error" in result) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json(result.count);
+  });
+
   router.get("/:id", (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {

@@ -1,11 +1,12 @@
-import { and, sql, type SQL } from "drizzle-orm";
+import { and, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { isFadedViaFades, isNotFadedFor } from "../db/fades";
+import { isNotFadedFor } from "../db/fades";
 import { isNotMissing } from "../db/missing";
 import { releases, wantlistItems } from "../db/schema";
 import type { ReleaseListPageDto } from "../dto/release-list.dto";
 import { previewRun, type RunPreview, type RunScopeError } from "../enrichment/enrichment-run";
 import { parseReleaseQuery } from "../routes/release-query";
+import { countDeck, readDeck, type ReleaseCountResult, type ReleaseDeckResult } from "./deck";
 import { rarityHaveMaxOf } from "../routes/settings";
 
 /**
@@ -24,14 +25,11 @@ function listReleases(db: Db, input: { query: Record<string, unknown>; uid: stri
   const { page, pageSize, combinations, orderBy } = parsed.query;
   const filters = combinations ? [...parsed.query.filters, combinations] : parsed.query.filters;
 
-  const countReleases = (...where: SQL[]): number =>
-    db
-      .select({ count: sql<number>`count(*)` })
-      .from(releases)
-      .where(and(...where))
-      .all()[0]!.count;
-
-  const total = countReleases(isNotMissing, isNotFadedFor(uid), ...filters);
+  const total = db
+    .select({ count: sql<number>`count(*)` })
+    .from(releases)
+    .where(and(isNotMissing, isNotFadedFor(uid), ...filters))
+    .all()[0]!.count;
   const items = db
     .select({
       releaseId: releases.id,
@@ -58,7 +56,15 @@ function listReleases(db: Db, input: { query: Record<string, unknown>; uid: stri
     .offset((page - 1) * pageSize)
     .all();
 
-  return { page: { items, page, pageSize, total, fadedCount: countReleases(isNotMissing, isFadedViaFades(uid)) } };
+  return { page: { items, page, pageSize, total } };
+}
+
+function releaseDeck(db: Db, input: { query: Record<string, unknown>; uid: string }): ReleaseDeckResult {
+  return readDeck(db, input.query, input.uid, rarityHaveMaxOf(db, input.uid));
+}
+
+function countReleases(db: Db, input: { query: Record<string, unknown>; uid: string }): ReleaseCountResult {
+  return countDeck(db, input.query, input.uid, rarityHaveMaxOf(db, input.uid));
 }
 
 function previewEnrichment(
@@ -68,7 +74,7 @@ function previewEnrichment(
   return previewRun(db, input.uid, input.query, input.fresh);
 }
 
-export const READ_OPS = { listReleases, previewEnrichment };
+export const READ_OPS = { listReleases, releaseDeck, countReleases, previewEnrichment };
 
 export type ReadOps = typeof READ_OPS;
 export type ReadOpName = keyof ReadOps;

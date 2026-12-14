@@ -101,7 +101,8 @@ describe("GET /releases and /releases/filter-options", () => {
 
       const res = await get("/releases");
       expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ page: 1, pageSize: 50, total: 1, fadedCount: 0 });
+      expect(res.body).toEqual(expect.objectContaining({ page: 1, pageSize: 50, total: 1 }));
+      expect(res.body).not.toHaveProperty("fadedCount");
       expect(res.body.items).toEqual([
         {
           releaseId: 1,
@@ -527,7 +528,7 @@ describe("GET /releases and /releases/filter-options", () => {
       expect(res.body).toMatchObject({ page: 2, pageSize: 2, total: 5 });
     });
 
-    it("leaves out faded releases, directly or through their master, and counts them", async () => {
+    it("leaves out faded releases, directly or through their master", async () => {
       seedRelease(1, "Kept");
       seedRelease(2, "Faded release");
       seedRelease(3, "Faded by master", { masterId: 30 });
@@ -542,7 +543,7 @@ describe("GET /releases and /releases/filter-options", () => {
 
       const res = await get("/releases");
       expect(titles(res.body)).toEqual(["Kept"]);
-      expect(res.body).toMatchObject({ total: 1, fadedCount: 2 });
+      expect(res.body).toMatchObject({ total: 1 });
     });
 
     it("hides releases an enrichment run found missing from the list and every count", async () => {
@@ -556,7 +557,7 @@ describe("GET /releases and /releases/filter-options", () => {
       const res = await get("/releases");
 
       expect(titles(res.body)).toEqual(["Kept"]);
-      expect(res.body).toMatchObject({ total: 1, fadedCount: 0 });
+      expect(res.body).toMatchObject({ total: 1 });
     });
 
     it("shows a release again once it is no longer missing", async () => {

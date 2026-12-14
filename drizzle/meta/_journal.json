@@ -330,6 +330,13 @@
       "when": 1795814800094,
       "tag": "0046_obtainability",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1797262074762,
+      "tag": "0047_deck_order",
+      "breakpoints": true
     }
   ]
 }
