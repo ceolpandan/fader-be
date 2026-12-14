@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, inArray, max, sql, type SQL } from "drizzle-orm";
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import type { Db } from "../db/client";
 import { getDiscogsToken } from "../db/discogs-tokens";
 import { digitalMatches, releases, wantlistFolderItems, wantlistItems } from "../db/schema";
@@ -15,6 +15,7 @@ import type {
 } from "../dto/wantlist.dto";
 import type { DiscogsQueue } from "../queue/discogs-queue";
 import { NonRetryableError, QueueUnavailableError, QueueWaitTimeoutError } from "../queue/discogs-queue";
+import { WantlistReleaseNotFoundError } from "../indexing/wantlist-add-handler";
 import { logger } from "../util/logger";
 
 export interface WantlistRouterDeps {
@@ -313,23 +314,58 @@ export function createWantlistRouter(deps: WantlistRouterDeps): Router {
         payload: { uid, releaseId },
       });
     } catch (err) {
-      // 400, not 401: the UI treats a 401 from this API as a lost sign-in.
-      if (err instanceof DiscogsAuthError) {
-        res.status(400).json({ error: "Discogs did not accept your token. Update it in Settings." });
-      } else if (err instanceof NonRetryableError) {
-        res.status(409).json({ error: "Save a Discogs token in Settings first" });
-      } else if (err instanceof QueueUnavailableError) {
-        res.status(503).json({ error: "Discogs is unavailable right now. Try again in a moment." });
-      } else if (err instanceof QueueWaitTimeoutError) {
-        res.status(504).json({ error: "Discogs is busy. Try again in a moment." });
-      } else {
-        logger.error("Removing a wantlist item failed", err);
-        res.status(502).json({ error: "Couldn't remove it from your Discogs wantlist. Try again." });
-      }
+      sendQueueError(res, err, "Removing a wantlist item failed", "Couldn't remove it from your Discogs wantlist. Try again.");
+      return;
+    }
+    res.status(204).end();
+  });
+
+  // Adds the release to the collector's Discogs wantlist and to the mirror of it at once, so it
+  // shows on the Wantlist page and is Hidden in Explore before the next sync (fader-ui#167).
+  // Queued at inline priority like the removal.
+  router.put("/:releaseId", async (req, res) => {
+    const uid = req.user!.uid;
+    const releaseId = Number(req.params.releaseId);
+    if (!Number.isInteger(releaseId) || releaseId < 1) {
+      res.status(400).json({ error: "releaseId must be a positive integer" });
+      return;
+    }
+    if (!getDiscogsToken(db, uid)) {
+      res.status(409).json({ error: "Save a Discogs token in Settings first" });
+      return;
+    }
+
+    try {
+      await deps.queue.enqueueAndWait({
+        runId: `wantlist-add:${uid}`,
+        type: "wantlist_add",
+        payload: { uid, releaseId },
+      });
+    } catch (err) {
+      sendQueueError(res, err, "Adding a wantlist item failed", "Couldn't add it to your Discogs wantlist. Try again.");
       return;
     }
     res.status(204).end();
   });
 
   return router;
+}
+
+/** Answers a wantlist change whose queued Discogs request failed. */
+function sendQueueError(res: Response, err: unknown, logMessage: string, failure: string): void {
+  // 400, not 401: the UI treats a 401 from this API as a lost sign-in.
+  if (err instanceof DiscogsAuthError) {
+    res.status(400).json({ error: "Discogs did not accept your token. Update it in Settings." });
+  } else if (err instanceof WantlistReleaseNotFoundError) {
+    res.status(404).json({ error: "Discogs has no release with that id" });
+  } else if (err instanceof NonRetryableError) {
+    res.status(409).json({ error: "Save a Discogs token in Settings first" });
+  } else if (err instanceof QueueUnavailableError) {
+    res.status(503).json({ error: "Discogs is unavailable right now. Try again in a moment." });
+  } else if (err instanceof QueueWaitTimeoutError) {
+    res.status(504).json({ error: "Discogs is busy. Try again in a moment." });
+  } else {
+    logger.error(logMessage, err);
+    res.status(502).json({ error: failure });
+  }
 }

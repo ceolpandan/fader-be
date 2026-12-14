@@ -13,6 +13,7 @@ import {
   getUserCurrency,
   getUserProfile,
   deleteWantlistItem,
+  addWantlistItem,
   getWantlistCount,
   getWantlistPage,
   searchFirstReleaseId,
@@ -27,7 +28,9 @@ import { createReleaseDetailHandler } from "./indexing/release-detail-handler";
 import { checkRunCompletion, failOrphanedRuns, markRunAborted } from "./indexing/run-completion";
 import { createSellerProfileHandler } from "./indexing/seller-profile-handler";
 import { startSoldInventoryPurgeLoop } from "./indexing/sold-inventory-purge";
+import { startHistoryPruneLoop } from "./db/history";
 import { createWantlistRemoveHandler } from "./indexing/wantlist-remove-handler";
+import { createWantlistAddHandler } from "./indexing/wantlist-add-handler";
 import { DiscogsQueue } from "./queue/discogs-queue";
 import { createWorkerReadRunner } from "./read/read-runner";
 import { createScrapeSearchHandler, failScrapeSearches, settleScrapeSearch } from "./scrapes/scrape-search";
@@ -91,6 +94,10 @@ queue.registerHandler(
   createWantlistRemoveHandler({ db, getToken: (uid) => getDiscogsToken(db, uid), deleteWantlistItem }),
 );
 queue.registerHandler(
+  "wantlist_add",
+  createWantlistAddHandler({ db, enqueue: (job) => queue.enqueue(job), getToken: (uid) => getDiscogsToken(db, uid), addWantlistItem }),
+);
+queue.registerHandler(
   "inventory_page",
   createInventoryPageHandler({
     db,
@@ -129,6 +136,7 @@ queue.start();
 const orphaned = failOrphanedRuns(db);
 if (orphaned > 0) logger.warn(`Marked ${orphaned} orphaned running seller(s) as error`);
 startSoldInventoryPurgeLoop(db);
+startHistoryPruneLoop(db);
 
 const readRunner = createWorkerReadRunner(dbPath, Number(process.env.READ_WORKERS) || 2);
 const app = createApp({ db, queue, readRunner });

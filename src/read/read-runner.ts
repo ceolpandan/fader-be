@@ -6,7 +6,11 @@ import { READ_OPS, type ReadOpInput, type ReadOpName, type ReadOpResult } from "
 import type { WorkerRequest, WorkerResponse } from "./read-worker";
 
 export interface RunOptions {
-  /** Abort a call still waiting for a free worker (e.g. the client hung up); one already running finishes. */
+  /**
+   * Abort the call (e.g. the client hung up). One still waiting for a worker is dropped; one already
+   * running has its worker stopped and replaced, since SQLite cannot interrupt a query, so a
+   * stale scan no longer holds the worker that the next request needs.
+   */
   signal?: AbortSignal;
 }
 
@@ -37,6 +41,8 @@ interface Task {
 interface Slot {
   worker: Worker;
   current: Task | null;
+  /** Stopped and replaced; whatever it still reports is ignored. */
+  retired: boolean;
 }
 
 /**
@@ -45,9 +51,14 @@ interface Slot {
  * is free, so a burst of heavy searches can never use more than `size` threads or starve the
  * event loop.
  */
-export function createWorkerReadRunner(dbPath: string, size = 2): ReadRunner {
+export function createWorkerReadRunner(
+  dbPath: string,
+  size = 2,
+  /** For tests: another worker script speaking the same messages. */
+  workerFile?: string,
+): ReadRunner {
   // Under ts-node-dev the worker is a .ts file and needs the TypeScript loader; compiled, it is .js.
-  const file = path.join(__dirname, `read-worker${path.extname(__filename)}`);
+  const file = workerFile ?? path.join(__dirname, `read-worker${path.extname(__filename)}`);
   const execArgv = file.endsWith(".ts") ? ["-r", "ts-node/register/transpile-only"] : [];
 
   const waiting: Task[] = [];
@@ -56,8 +67,9 @@ export function createWorkerReadRunner(dbPath: string, size = 2): ReadRunner {
   let closed = false;
 
   function spawn(): Slot {
-    const slot: Slot = { worker: new Worker(file, { workerData: { dbPath }, execArgv }), current: null };
+    const slot: Slot = { worker: new Worker(file, { workerData: { dbPath }, execArgv }), current: null, retired: false };
     slot.worker.on("message", (response: WorkerResponse) => {
+      if (slot.retired) return;
       const task = slot.current;
       slot.current = null;
       if (task?.request.id === response.id) {
@@ -67,6 +79,7 @@ export function createWorkerReadRunner(dbPath: string, size = 2): ReadRunner {
       dispatch();
     });
     slot.worker.on("error", (err) => {
+      if (slot.retired) return;
       logger.error("Read worker crashed", err);
       slot.current?.reject(err);
       slot.current = null;
@@ -75,6 +88,18 @@ export function createWorkerReadRunner(dbPath: string, size = 2): ReadRunner {
       dispatch();
     });
     return slot;
+  }
+
+  /** Stops the worker running `task` and puts a fresh one in its place. */
+  function stopRunning(task: Task): boolean {
+    const index = slots.findIndex((slot) => slot.current === task);
+    if (index === -1) return false;
+    const slot = slots[index]!;
+    slot.retired = true;
+    slot.current = null;
+    void slot.worker.terminate();
+    if (!closed) slots[index] = spawn();
+    return true;
   }
 
   function dispatch(): void {
@@ -100,9 +125,15 @@ export function createWorkerReadRunner(dbPath: string, size = 2): ReadRunner {
           "abort",
           () => {
             const queued = waiting.indexOf(task);
-            if (queued === -1) return;
-            waiting.splice(queued, 1);
-            reject(new Error("Aborted before a read worker was free"));
+            if (queued !== -1) {
+              waiting.splice(queued, 1);
+              reject(new Error("Aborted before a read worker was free"));
+              return;
+            }
+            if (stopRunning(task)) {
+              reject(new Error("Aborted while running; its read worker was replaced"));
+              dispatch();
+            }
           },
           { once: true },
         );

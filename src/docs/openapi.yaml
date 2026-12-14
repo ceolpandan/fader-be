@@ -97,11 +97,11 @@ paths:
       description: >
         The releases of a selection in a triage order, a batch at a time after a keyset cursor
         (fader-ui docs/adr/0005-explore-is-a-deck.md). Takes the same filters as GET /releases.
-        Leaves out releases the user has faded (directly or through their master) or has hidden
-        (in their collection or on their wantlist), and releases an enrichment run found Discogs no
-        longer has. Each item carries everything a release card shows. 400 on invalid input, on a
-        cursor that is not one of ours, and on a cursor read in another sort, obtainableFirst or
-        Shuffle start. A cursor stays valid when the filters change or releases are faded.
+        Leaves out releases the user has faded (directly or through their master), has hidden
+        (in their collection or on their wantlist), has marked Blind buy or has passed (see
+        passed), and releases an enrichment run found Discogs no longer has. Each item carries
+        everything a release card shows. 400 on invalid input, on a cursor that is not one of
+        ours, and on a cursor read in another sort, obtainableFirst, passed or Shuffle start. A cursor stays valid when the filters change or releases are faded.
       parameters:
         - $ref: "#/components/parameters/GenreCombo"
         - $ref: "#/components/parameters/OnlyGenreCombo"
@@ -140,6 +140,7 @@ paths:
         - $ref: "#/components/parameters/MinVersions"
         - $ref: "#/components/parameters/MaxVersions"
         - $ref: "#/components/parameters/ObtainableFirst"
+        - $ref: "#/components/parameters/Passed"
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/ScrapeFilter"
         - $ref: "#/components/parameters/SellerFilter"
@@ -230,6 +231,7 @@ paths:
         - $ref: "#/components/parameters/MinVersions"
         - $ref: "#/components/parameters/MaxVersions"
         - $ref: "#/components/parameters/ObtainableFirst"
+        - $ref: "#/components/parameters/Passed"
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/ScrapeFilter"
         - $ref: "#/components/parameters/SellerFilter"
@@ -564,6 +566,160 @@ paths:
                 $ref: "#/components/schemas/FadedItemsDto"
         "400":
           description: Invalid page or pageSize
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+  /passes/{releaseId}:
+    put:
+      operationId: passRelease
+      summary: Pass a release
+      description: >
+        Stores the signed-in user's Pass on the exact release (fader-ui
+        docs/adr/0006-decisions-and-history.md): GET /releases/deck and /releases/count leave it
+        out, except the Revisit deck (passed=only). Passing it again moves the time. A fade
+        covering the release, a Blind buy or a wantlist add ends the pass.
+      parameters:
+        - in: path
+          name: releaseId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: Stored (again)
+        "400":
+          description: Invalid releaseId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: The release is not stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+    delete:
+      operationId: unpassRelease
+      summary: Unpass a release
+      description: Idempotent; 204 whether or not there was one.
+      parameters:
+        - in: path
+          name: releaseId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: Gone
+        "400":
+          description: Invalid releaseId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+  /blind-buys/{releaseId}:
+    put:
+      operationId: markBlindBuy
+      summary: Mark a release Blind buy
+      description: >
+        Stores the signed-in user's Blind buy mark on the exact release: no recorded media of it
+        can be found online. The deck and its count leave it out, and it ends the pass on the
+        release.
+      parameters:
+        - in: path
+          name: releaseId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: Stored (again)
+        "400":
+          description: Invalid releaseId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: The release is not stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+    delete:
+      operationId: unmarkBlindBuy
+      summary: Take the Blind buy mark off a release
+      description: Idempotent; 204 whether or not there was one.
+      parameters:
+        - in: path
+          name: releaseId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: Gone
+        "400":
+          description: Invalid releaseId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+  /history:
+    get:
+      operationId: listHistory
+      summary: The release cards the signed-in user was shown, newest view first
+      description: >
+        One row per release (fader-ui docs/adr/0006-decisions-and-history.md). Each carries the
+        decision the release stands under now, read from the fades, the wantlist, Blind buys and
+        passes in that order of precedence (a wantlist add fades the master, so Wantlist leads);
+        null when it has none. Rows with no decision are pruned 30 days after their view.
+      parameters:
+        - name: decision
+          in: query
+          description: The History tab; viewed keeps the rows with no decision. Defaults to all.
+          schema: { type: string, enum: [all, faded, wantlist, blind_buy, passed, viewed] }
+        - name: cursor
+          in: query
+          description: The nextCursor of the previous page.
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPageDto"
+        "400":
+          description: Invalid decision, limit or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+  /history/{releaseId}:
+    put:
+      operationId: recordHistoryView
+      summary: Record that a release card was shown
+      description: >
+        The UI calls it as each card appears. One row per release; showing it again moves
+        viewedAt.
+      parameters:
+        - in: path
+          name: releaseId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: Recorded
+        "400":
+          description: Invalid releaseId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: The release is not stored
           content:
             application/json:
               schema:
@@ -1303,6 +1459,61 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
   /wantlist/{releaseId}:
+    put:
+      operationId: addWantlistItem
+      summary: Add a release to the signed-in user's Discogs wantlist
+      description: >
+        Queued like every Discogs request, at inline priority (10). The request answers once
+        Discogs has added the release (`PUT /users/{username}/wants/{release_id}`; one already on
+        it counts as added). Then, at once and without waiting for a sync, it joins the mirror
+        (`wantlist_items`, so GET /wantlist lists it) and `hidden_releases` (so the deck leaves
+        it out), the profile's wantlist count is rewritten, and it gets what a sync does to a
+        wantlist release: its own fade goes and its master is faded unless already. Any pass on it
+        ends. Nothing local changes when Discogs refuses.
+      parameters:
+        - in: path
+          name: releaseId
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Added to the Discogs wantlist and to the mirror of it
+        "400":
+          description: Invalid releaseId, or Discogs did not accept the token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Discogs has no release with that id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: No Discogs token saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "502":
+          description: Discogs failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "503":
+          description: Discogs is unavailable right now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "504":
+          description: Discogs is busy; the addition is still queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
     delete:
       operationId: removeWantlistItem
       summary: Take a release off the signed-in user's Discogs wantlist
@@ -2221,6 +2432,14 @@ components:
         unofficial and missing versions do not count, nor does the release's own format. Only
         stored releases are looked at. As a filter it also narrows an enrichment run.
       schema: { type: string, enum: ["true"] }
+    Passed:
+      name: passed
+      in: query
+      description: >
+        only builds the Revisit deck: the releases of the selection the user has passed, which the
+        deck otherwise leaves out (fader-ui docs/adr/0006-decisions-and-history.md). Faded, hidden
+        and Blind buy releases stay out of it.
+      schema: { type: string, enum: ["only"] }
     Search:
       name: q
       in: query
@@ -3298,6 +3517,38 @@ components:
           nullable: true
           description: The Shuffle start the batch was read from (picked when none was given); null for the other sorts.
 
+    HistoryItemDto:
+      type: object
+      required: [release, viewedAt, decision, decidedAt]
+      properties:
+        release:
+          $ref: "#/components/schemas/ReleaseDetailDto"
+        viewedAt:
+          type: string
+          format: date-time
+          description: When the card was last shown.
+        decision:
+          type: string
+          nullable: true
+          enum: [faded, wantlist, blind_buy, passed, null]
+          description: The decision the release stands under now; null when only viewed.
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When that decision was made; null without one, or when no time is known.
+    HistoryPageDto:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryItemDto"
+        nextCursor:
+          type: string
+          nullable: true
+          description: Pass as cursor for the next page; null on the last.
     ReleaseCountDto:
       type: object
       required: [total]

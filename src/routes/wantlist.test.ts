@@ -10,7 +10,8 @@ import { createDb, type Db } from "../db/client";
 import { digitalMatches, discogsTokens, hiddenReleases, releases, wantlistItems } from "../db/schema";
 import { encryptToken } from "../util/token-crypto";
 import { and, eq } from "drizzle-orm";
-import { DiscogsAuthError } from "../discogs-client";
+import { DiscogsAuthError, DiscogsNotFoundError } from "../discogs-client";
+import { createWantlistAddHandler } from "../indexing/wantlist-add-handler";
 import { DiscogsQueue } from "../queue/discogs-queue";
 import { createApp } from "../app";
 
@@ -32,6 +33,7 @@ function asUser(app: Express, uid: string) {
   return {
     get: (url: string) => request(app).get(url).set(auth),
     delete: (url: string) => request(app).delete(url).set(auth),
+    put: (url: string) => request(app).put(url).set(auth),
   };
 }
 
@@ -392,6 +394,50 @@ describe("wantlist", () => {
 
       expect((await asUser(app, "u1").delete("/wantlist/2")).status).toBe(400);
       expect(ids((await asUser(app, "u1").get("/wantlist")).body)).toContain(2);
+    });
+  });
+
+  describe("adding an item", () => {
+    const add = vi.fn<(username: string, releaseId: number, token: string) => Promise<never>>();
+
+    beforeEach(() => {
+      process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+      add.mockReset().mockResolvedValue(undefined as never);
+      db.insert(discogsTokens)
+        .values({ uid: "u1", tokenEncrypted: encryptToken("tok"), username: "dan", createdAt: new Date() })
+        .run();
+      seedRelease(5, "Fresh", "New", 3);
+      queue.registerHandler(
+        "wantlist_add",
+        createWantlistAddHandler({ db, enqueue: (job) => queue.enqueue(job), getToken: () => "tok", addWantlistItem: add }),
+      );
+      queue.start();
+    });
+
+    it("adds the release on Discogs at inline priority, and it is on the wantlist and hidden at once", async () => {
+      const res = await asUser(app, "u1").put("/wantlist/5");
+
+      expect(res.status).toBe(204);
+      expect(add).toHaveBeenCalledWith("dan", 5, "tok");
+      expect(ids((await asUser(app, "u1").get("/wantlist")).body)).toContain(5);
+      expect(db.select().from(hiddenReleases).where(and(eq(hiddenReleases.uid, "u1"), eq(hiddenReleases.releaseId, 5))).get()).toBeDefined();
+      const job = db.$client.prepare("select priority from discogs_queue_jobs where type = 'wantlist_add'").get() as { priority: number };
+      expect(job.priority).toBe(10);
+    });
+
+    it("400s a bad id and asks for a token when there is none", async () => {
+      expect((await asUser(app, "u1").put("/wantlist/abc")).status).toBe(400);
+      expect((await asUser(app, "u2").put("/wantlist/5")).status).toBe(409);
+      expect(add).not.toHaveBeenCalled();
+    });
+
+    it("404s a release Discogs does not have, and reports a refused token as 400", async () => {
+      add.mockRejectedValueOnce(new DiscogsNotFoundError("gone"));
+      expect((await asUser(app, "u1").put("/wantlist/5")).status).toBe(404);
+
+      add.mockRejectedValueOnce(new DiscogsAuthError("no"));
+      expect((await asUser(app, "u1").put("/wantlist/5")).status).toBe(400);
+      expect(ids((await asUser(app, "u1").get("/wantlist")).body)).not.toContain(5);
     });
   });
 

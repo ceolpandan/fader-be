@@ -113,11 +113,11 @@ Remove a fade, which brings back the release, its master and every other version
 _Avoid_: Restore
 
 **Hidden**:
-A release the collector already has (it is in their **Collection**) or wants (it is on their **Wantlist**), so they have no use for it in Explore. Stored per collector (`hidden_releases`), written by the **Sync**. It is never a **Fade**, and a fade is never hidden: the sync deletes the release's own fade, and the other versions are covered by the master fade it writes. Hiding is exact-release. Adding a release to the **Wantlist** from Explore also hides it at once, without waiting for a sync (fader-ui#167). Reading it (Explore, the "Show hidden releases" setting) is fader-ui#118.
+A release the collector already has (it is in their **Collection**) or wants (it is on their **Wantlist**), so they have no use for it in Explore. Stored per collector (`hidden_releases`), written by the **Sync**. It is never a **Fade**, and a fade is never hidden: the sync deletes the release's own fade, and the other versions are covered by the master fade it writes. Hiding is exact-release. Adding a release to the **Wantlist** from Explore (`PUT /wantlist/{releaseId}`) also hides it at once and fades its master, as the sync would, without waiting for a sync (fader-ui#167). Reading it (Explore, the "Show hidden releases" setting) is fader-ui#118.
 _Avoid_: Owned, excluded, blocked
 
 **Pass**:
-A collector's decision to move on from a release in Explore without fading it. Stored per collector and exact-release (like **Hidden**, unlike a **Fade**), it applies in every selection: a passed release stays out of decks until a deck runs out, when the collector can revisit the passed releases matching the selection. Revisiting keeps the pass until the release is faded or unpassed. Not undoable from a toast; unpass from History. fader-ui#167, fader-ui `docs/adr/0006-decisions-and-history.md`.
+A collector's decision to move on from a release in Explore without fading it. Stored per collector and exact-release (like **Hidden**, unlike a **Fade**), it applies in every selection: a passed release stays out of decks until a deck runs out, when the collector can revisit the passed releases matching the selection. Revisiting keeps the pass until the release is faded or unpassed; a fade covering it, a **Blind buy** or a **Wantlist** add ends it. The Revisit deck is `GET /releases/deck?passed=only`. Stored in `passes`. Not undoable from a toast; unpass from History. fader-ui#167, fader-ui `docs/adr/0006-decisions-and-history.md`.
 _Avoid_: Skip (a queue word), next, dismiss, ignore
 
 **Unpass**:
@@ -125,7 +125,7 @@ Remove a pass, so the release can come up in decks again.
 _Avoid_: Restore, unskip
 
 **Blind buy**:
-A collector's mark on a release for which no recorded media can be found anywhere online, so the only way to hear it is to buy it. Stored per collector and exact-release; a release marked blind buy leaves Explore's decks and is listed under History's Blind buy tab. It is a mark, not a purchase: Fader buys nothing. fader-ui#167.
+A collector's mark on a release for which no recorded media can be found anywhere online, so the only way to hear it is to buy it. Stored per collector and exact-release; a release marked blind buy leaves Explore's decks and is listed under History's Blind buy tab. It is a mark, not a purchase: Fader buys nothing. Stored in `blind_buys`; it ends a **Pass** on the release. fader-ui#167.
 _Avoid_: Unheard, no-audio, mystery buy
 
 ## Collection and wantlist

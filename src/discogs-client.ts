@@ -1,6 +1,7 @@
 import type {
   DiscogsCollectionResponse,
   DiscogsInventoryPage,
+  DiscogsListItem,
   DiscogsUserProfile,
   DiscogsMaster,
   DiscogsMasterVersionsResponse,
@@ -48,7 +49,7 @@ function retryAfterMs(res: Response): number | null {
 }
 
 /** Every request is made with a collector's own personal access token; there is no server-wide one. */
-async function discogsRequest<T>(method: "GET" | "DELETE", path: string, token: string): Promise<T> {
+async function discogsRequest<T>(method: "GET" | "PUT" | "DELETE", path: string, token: string): Promise<T> {
   const headers: Record<string, string> = { "User-Agent": USER_AGENT, Authorization: `Discogs token=${token}` };
 
   logger.request("DISCOGS", method, path);
@@ -130,6 +131,14 @@ export async function deleteWantlistItem(username: string, releaseId: number, to
   } catch (err) {
     if (!(err instanceof DiscogsNotFoundError)) throw err;
   }
+}
+
+/**
+ * Adds a release to the user's Discogs wantlist (`201` with the new want). Adding one already on it
+ * answers the same, so a retried job does no harm.
+ */
+export function addWantlistItem(username: string, releaseId: number, token: string): Promise<DiscogsListItem> {
+  return discogsRequest<DiscogsListItem>("PUT", `/users/${encodeURIComponent(username)}/wants/${releaseId}`, token);
 }
 
 /** Items per page of the wantlist and collection listings (Discogs' maximum). */

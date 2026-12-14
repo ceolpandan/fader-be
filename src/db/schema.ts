@@ -277,6 +277,7 @@ export type QueueJobType =
   | "discogs_sync"
   | "scrape_search"
   | "wantlist_remove"
+  | "wantlist_add"
   | "inventory_page"
   | "seller_profile";
 export type QueueJobStatus = "pending" | "processing" | "done" | "failed";
@@ -308,6 +309,12 @@ export interface DiscogsSyncPayload {
 
 /** Takes one release off the collector's Discogs wantlist, then off the mirror of it. */
 export interface WantlistRemovePayload {
+  uid: string;
+  releaseId: number;
+}
+
+/** Adds one release to the collector's Discogs wantlist, then to the mirror of it: hidden at once, its master faded as a sync would. */
+export interface WantlistAddPayload {
   uid: string;
   releaseId: number;
 }
@@ -346,6 +353,7 @@ export interface QueueJobPayloadMap {
   discogs_sync: DiscogsSyncPayload;
   scrape_search: ScrapeSearchPayload;
   wantlist_remove: WantlistRemovePayload;
+  wantlist_add: WantlistAddPayload;
 }
 
 export const discogsQueueJobs = sqliteTable("discogs_queue_jobs", {
@@ -518,6 +526,51 @@ export const fades = sqliteTable(
     artists: text("artists", { mode: "json" }).$type<ReleaseArtistStub[]>(),
   },
   (table) => [primaryKey({ columns: [table.uid, table.kind, table.id] })],
+);
+
+/**
+ * A collector's Pass on a release: moved on in Explore without fading it. Exact-release, in every
+ * selection; it keeps the release out of decks except the Revisit deck (`passed=only`). A fade, a
+ * blind buy or a wantlist add on the release ends it. fader-ui#167.
+ */
+export const passes = sqliteTable(
+  "passes",
+  {
+    uid: text("uid").notNull(),
+    releaseId: integer("release_id").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.uid, table.releaseId] })],
+);
+
+/** A collector's Blind buy mark: no recorded media of the release can be found online. Exact-release; keeps it out of decks. fader-ui#167. */
+export const blindBuys = sqliteTable(
+  "blind_buys",
+  {
+    uid: text("uid").notNull(),
+    releaseId: integer("release_id").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.uid, table.releaseId] })],
+);
+
+/**
+ * The release cards a collector was shown, one row per release (showing it again moves
+ * `viewed_at`). The decision on it is not stored here: History reads it from the fades, the
+ * wantlist, blind buys and passes, so a change made anywhere shows. Rows with no decision are
+ * pruned 30 days after their view. fader-ui#167, fader-ui `docs/adr/0006-decisions-and-history.md`.
+ */
+export const history = sqliteTable(
+  "history",
+  {
+    uid: text("uid").notNull(),
+    releaseId: integer("release_id").notNull(),
+    viewedAt: integer("viewed_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.uid, table.releaseId] }),
+    index("history_uid_viewed_idx").on(table.uid, table.viewedAt, table.releaseId),
+  ],
 );
 
 /**

@@ -48,3 +48,38 @@ describe("worker read runner", () => {
     await expect(running).resolves.toBeDefined();
   });
 }, 30_000);
+
+describe("worker read runner, aborting a running call", () => {
+  // A stand-in worker: op "slow" holds its thread for 20 s, any other op answers at once.
+  const slowWorker = path.join(__dirname, "__fixtures__", "slow-read-worker.ts");
+  let runner: ReadRunner;
+
+  afterEach(async () => {
+    await runner.close();
+  });
+
+  it("stops the worker running an aborted call, so the next call need not wait for it", async () => {
+    runner = createWorkerReadRunner("unused.sqlite", 1, slowWorker);
+    const abort = new AbortController();
+    const slow = runner.run("slow" as never, {} as never, { signal: abort.signal });
+    const next = runner.run("fast" as never, {} as never);
+    // Let the slow call reach the worker.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const started = Date.now();
+
+    abort.abort();
+
+    await expect(slow).rejects.toThrow(/Aborted while running/);
+    await expect(next).resolves.toBe("fast");
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  it("leaves a call that has already answered alone when its signal aborts later", async () => {
+    runner = createWorkerReadRunner("unused.sqlite", 1, slowWorker);
+    const abort = new AbortController();
+
+    await expect(runner.run("fast" as never, {} as never, { signal: abort.signal })).resolves.toBe("fast");
+    abort.abort();
+    await expect(runner.run("again" as never, {} as never)).resolves.toBe("again");
+  });
+}, 30_000);
