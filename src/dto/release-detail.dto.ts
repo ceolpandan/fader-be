@@ -1,4 +1,4 @@
-import type { ReleaseArtistStub, ReleaseLabel, ReleaseTrack } from "../db/schema";
+import type { ReleaseArtistStub, ReleaseFormat, ReleaseLabel, ReleaseTrack } from "../db/schema";
 
 /** A video of a release; `uri` is the dump's `src`. */
 export interface ReleaseVideoDto {
@@ -21,6 +21,16 @@ export interface ReleaseDetailDto {
   lowestPriceCurrency: string | null;
   genres?: string[];
   styles?: string[];
+  formats: ReleaseFormat[];
+  /** The release's Discogs master; null without one. */
+  masterId: number | null;
+  /** Discogs community rating; null until an enrichment run has fetched the release. */
+  ratingAverage: number | null;
+  ratingCount: number | null;
+  /** Stored releases under the same master, this one included (1 without a master): what fading its master clears. */
+  versionCount: number;
+  /** The release has been fetched from the Discogs API (it has more than the data dump's row). */
+  enriched: boolean;
   artists: ReleaseArtistStub[];
   labels: ReleaseLabel[];
   tracklist: ReleaseTrack[];

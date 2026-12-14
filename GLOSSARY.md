@@ -28,6 +28,10 @@ _Avoid_: Edition count, master size
 How likely the music of a release can be had without buying that pressing, judged by the **other** versions under its master: **Digital** (one is on CD or File), else **Reissued** (one is a reissue, repress or remaster, or a vinyl of a later year), else **No sign** (also every release without a master), which is not proof there is no other way. CDr, unofficial and missing versions count for nothing, and neither do prices, tracklists, digital stores or the release's own formats. Stored on the release (`obtainability`) and worked out from stored releases only. `obtainableFirst=true` keeps vinyl and lists by it, the chosen sort applying within each level. See `docs/adr/0013-obtainability.md`.
 _Avoid_: Accessibility (that is WCAG), Availability (that is copies for sale), rarity (that is wants per have)
 
+**Shuffle**:
+The default order of Explore's deck: a fixed ring of every release, entered at a chosen start. Each release has a `shuffle_key`, a hash of its id spread over 0 to 2³²−1 (a generated column, indexed); a shuffle with start `s` lists the releases with `shuffle_key >= s` in key order, then wraps to those below `s`, and ends where it began. The same start always gives the same order, so a deck resumes from its URL; Explore picks a new start on a fresh visit and on Reshuffle, and keeps it across filter changes. Pages by cursor like the other deck orders. See fader-ui `docs/adr/0005-explore-is-a-deck.md`.
+_Avoid_: Random, randomise (nothing is drawn per request)
+
 **Release detail**:
 What we show about one release beyond its grid row: title, artists, tracklist and video links.
 _Avoid_: Release info, release page
@@ -109,8 +113,20 @@ Remove a fade, which brings back the release, its master and every other version
 _Avoid_: Restore
 
 **Hidden**:
-A release the collector already has (it is in their **Collection**) or wants (it is on their **Wantlist**), so they have no use for it in Explore. Stored per collector (`hidden_releases`), written by the **Sync**. It is never a **Fade**, and a fade is never hidden: the sync deletes the release's own fade, and the other versions are covered by the master fade it writes. Hiding is exact-release. Reading it (Explore, the "Show hidden releases" setting) is fader-ui#118.
+A release the collector already has (it is in their **Collection**) or wants (it is on their **Wantlist**), so they have no use for it in Explore. Stored per collector (`hidden_releases`), written by the **Sync**. It is never a **Fade**, and a fade is never hidden: the sync deletes the release's own fade, and the other versions are covered by the master fade it writes. Hiding is exact-release. Adding a release to the **Wantlist** from Explore also hides it at once, without waiting for a sync (fader-ui#167). Reading it (Explore, the "Show hidden releases" setting) is fader-ui#118.
 _Avoid_: Owned, excluded, blocked
+
+**Pass**:
+A collector's decision to move on from a release in Explore without fading it. Stored per collector and exact-release (like **Hidden**, unlike a **Fade**), it applies in every selection: a passed release stays out of decks until a deck runs out, when the collector can revisit the passed releases matching the selection. Revisiting keeps the pass until the release is faded or unpassed. Not undoable from a toast; unpass from History. fader-ui#167, fader-ui `docs/adr/0006-decisions-and-history.md`.
+_Avoid_: Skip (a queue word), next, dismiss, ignore
+
+**Unpass**:
+Remove a pass, so the release can come up in decks again.
+_Avoid_: Restore, unskip
+
+**Blind buy**:
+A collector's mark on a release for which no recorded media can be found anywhere online, so the only way to hear it is to buy it. Stored per collector and exact-release; a release marked blind buy leaves Explore's decks and is listed under History's Blind buy tab. It is a mark, not a purchase: Fader buys nothing. fader-ui#167.
+_Avoid_: Unheard, no-audio, mystery buy
 
 ## Collection and wantlist
 
@@ -119,7 +135,7 @@ The releases in a collector's Discogs collection, as the last **Sync** saw them:
 _Avoid_: Library, owned releases, haves
 
 **Wantlist**:
-The releases on a collector's Discogs wantlist, as the last **Sync** saw them, with when each was added. Per collector (`wantlist_items`); a release not in the catalogue is kept.
+The releases on a collector's Discogs wantlist, as the last **Sync** saw them, with when each was added. Per collector (`wantlist_items`); a release not in the catalogue is kept. Explore's Wantlist button adds a release on Discogs (through the **Discogs queue**) and to this copy at once, so it is **Hidden** before the next sync (fader-ui#167).
 _Avoid_: Wants, wishlist
 
 **Availability**:

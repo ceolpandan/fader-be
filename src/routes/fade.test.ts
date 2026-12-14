@@ -559,16 +559,16 @@ describe("fade", () => {
 
       const res = await asUser(app, "u2").get("/releases");
       expect(res.body.items).toHaveLength(4);
-      expect(res.body).toMatchObject({ total: 4, fadedCount: 0 });
+      expect(res.body).toMatchObject({ total: 4 });
     });
 
-    it("reports a faded count that ignores filters, with total following the filters", async () => {
+    it("counts the releases left after fades and filters", async () => {
       const user = asUser(app, "u1");
       await user.post("/fade").send({ releaseId: 111 });
 
       const res = await user.get("/releases?style=Ambient");
 
-      expect(res.body).toMatchObject({ total: 1, fadedCount: 2 });
+      expect(res.body).toMatchObject({ total: 1 });
     });
   });
 });

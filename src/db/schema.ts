@@ -87,6 +87,12 @@ export const releases = sqliteTable(
     trackCount: integer("track_count").generatedAlwaysAs(sql`json_array_length(tracklist)`, { mode: "virtual" }),
     artistSort: text("artist_sort").generatedAlwaysAs(sql`json_extract(artists, '$[0].name')`, { mode: "virtual" }),
     formatSort: text("format_sort").generatedAlwaysAs(sql`json_extract(formats, '$[0].name')`, { mode: "virtual" }),
+    /**
+     * The release's place on the Shuffle ring: its id through a multiplicative hash (Knuth's
+     * 2654435761), mod 2^32. Odd multiplier, so distinct for every id below 2^32. Virtual, so adding
+     * it rewrote no rows; its index stores it. See fader-ui docs/adr/0005-explore-is-a-deck.md.
+     */
+    shuffleKey: integer("shuffle_key").generatedAlwaysAs(sql`(id * 2654435761) % 4294967296`, { mode: "virtual" }),
   },
   (table) => [
     index("releases_master_id_idx").on(table.masterId),
@@ -101,6 +107,14 @@ export const releases = sqliteTable(
     index("releases_version_count_idx").on(sql`${table.versionCount} DESC`, table.id),
     // Serves the rating sort, which puts releases that were never enriched last.
     index("releases_rating_idx").on(sql`(${table.ratingAverage} IS NULL)`, sql`${table.ratingAverage} DESC`, table.id),
+    // Serve the deck's orders (src/read/deck.ts), each walked in order from a keyset cursor.
+    index("releases_shuffle_key_idx").on(table.shuffleKey, table.id),
+    index("releases_deck_rating_idx")
+      .on(table.ratingAverage, table.id)
+      .where(sql`${table.ratingAverage} IS NOT NULL`),
+    index("releases_deck_rarity_idx")
+      .on(sql`(${table.wantCount} * 1.0 / MAX(${table.haveCount}, 1))`, table.wantCount, table.id)
+      .where(sql`${table.haveCount} IS NOT NULL AND ${table.wantCount} IS NOT NULL`),
     // Serves the wantlist's fewest-for-sale-first sort, which puts releases with no count last.
     index("releases_num_for_sale_idx").on(sql`(${table.numForSale} IS NULL)`, table.numForSale, table.id),
     // Serves the haves/wants filters, which only ever match the few enriched releases.

@@ -62,6 +62,8 @@ describe("releases table", () => {
       obtainability: 2,
       artistSort: "The Persuader",
       formatSort: "Vinyl",
+      // (732194 * 2654435761) mod 2^32: the release's place on the Shuffle ring.
+      shuffleKey: 3336803714,
     });
   });
 

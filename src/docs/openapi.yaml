@@ -31,195 +31,40 @@ paths:
         - $ref: "#/components/parameters/StyleCombo"
         - $ref: "#/components/parameters/OnlyStyleCombo"
         - $ref: "#/components/parameters/ExcludeStyleCombo"
-        - name: genre
-          in: query
-          description: Comma-separated genre names, OR-matched
-          schema:
-            type: string
-        - name: style
-          in: query
-          description: Comma-separated style names, OR-matched
-          schema:
-            type: string
-        - name: format
-          in: query
-          description: Comma-separated format names (e.g. Vinyl, CD), OR-matched
-          schema:
-            type: string
-        - name: country
-          in: query
-          description: Comma-separated country names, OR-matched
-          schema:
-            type: string
-        - name: excludeCountry
-          in: query
-          description: Comma-separated country names; releases from any of them are left out (releases with no country stay)
-          schema:
-            type: string
-        - name: tracks
-          in: query
-          description: Comma-separated track counts, OR-matched; each is 1 to 6, or 7+ for seven or more
-          schema:
-            type: string
-        - name: excludeGenre
-          in: query
-          description: Comma-separated genre names; releases with any of them are left out
-          schema:
-            type: string
-        - name: excludeStyle
-          in: query
-          description: Comma-separated style names; releases with any of them are left out
-          schema:
-            type: string
-        - name: excludeFormat
-          in: query
-          description: Comma-separated format names; releases with any of them are left out
-          schema:
-            type: string
-        - name: onlyGenre
-          in: query
-          description: Comma-separated genre names; keeps releases whose genres are all in the list
-          schema:
-            type: string
-        - name: onlyStyle
-          in: query
-          description: Comma-separated style names; keeps releases whose styles are all in the list
-          schema:
-            type: string
-        - name: onlyFormat
-          in: query
-          description: Comma-separated format names; keeps releases whose formats are all in the list
-          schema:
-            type: string
-        - name: noLinks
-          in: query
-          description: "only keeps releases with no video links; exclude leaves them out"
-          schema:
-            type: string
-            enum: [only, exclude]
-        - name: noYear
-          in: query
-          description: "true keeps only releases with no year; with other no* flags (noCountry, noStyles), releases missing any of them"
-          schema:
-            type: string
-            enum: ["true"]
-        - name: noCountry
-          in: query
-          description: "true keeps only releases with no country; with other no* flags (noYear, noStyles), releases missing any of them"
-          schema:
-            type: string
-            enum: ["true"]
-        - name: noStyles
-          in: query
-          description: "true keeps only releases with no styles; with other no* flags (noYear, noCountry), releases missing any of them"
-          schema:
-            type: string
-            enum: ["true"]
-        - name: yearMin
-          in: query
-          schema: { type: integer }
-        - name: yearMax
-          in: query
-          schema: { type: integer }
-        - name: ratingCountMin
-          in: query
-          description: >
-            At least this many collectors have rated the release on Discogs. The count is only known
-            for enriched releases, so this leaves out the rest.
-          schema: { type: integer, minimum: 0 }
-        - name: ratingMin
-          in: query
-          description: >
-            The average rating on Discogs is at least this, from 0 to 5. The rating is only known
-            for enriched releases, so this leaves out the rest.
-          schema: { type: number, minimum: 0, maximum: 5 }
-        - name: haveMin
-          in: query
-          description: >
-            At least this many collectors have the release on Discogs. Haves, wants and the ratio are
-            only known for enriched releases, so using any of them leaves the others out.
-          schema: { type: integer, minimum: 0 }
-        - name: haveMax
-          in: query
-          description: >
-            At most this many collectors have the release on Discogs. Haves, wants and the ratio are
-            only known for enriched releases, so using any of them leaves the others out.
-          schema: { type: integer, minimum: 0 }
-        - name: wantMin
-          in: query
-          description: At least this many collectors want the release on Discogs.
-          schema: { type: integer, minimum: 0 }
-        - name: wantRatioMin
-          in: query
-          description: >
-            At least this many wants per have (wants / max(haves, 1)), so 3 keeps releases wanted
-            three times as often as they are had.
-          schema: { type: number, exclusiveMinimum: 0 }
-        - name: minForSale
-          in: query
-          description: >
-            At least this many copies are for sale on Discogs. The count is only known for releases
-            fetched by the wantlist refresh, so this leaves out the rest.
-          schema: { type: integer, minimum: 0 }
-        - name: maxForSale
-          in: query
-          description: >
-            At most this many copies are for sale on Discogs (0 keeps just those with none). The count
-            is only known for releases fetched by the wantlist refresh, so this leaves out the rest.
-            Not below `minForSale`.
-          schema: { type: integer, minimum: 0 }
-        - name: minPrice
-          in: query
-          description: >
-            The lowest price on Discogs is at least this, in euro (the currency prices are shown in).
-            Releases with no price in euro are left out.
-          schema: { type: number, minimum: 0 }
-        - name: maxPrice
-          in: query
-          description: >
-            The lowest price on Discogs is at most this, in euro (the currency prices are shown in).
-            Releases with no price in euro are left out. Not below `minPrice`.
-          schema: { type: number, minimum: 0 }
-        - name: minVersions
-          in: query
-          description: >
-            At least this version count: how many stored releases share the release's master (1
-            without a master). Not the number of versions on Discogs.
-          schema: { type: integer, minimum: 0 }
-        - name: maxVersions
-          in: query
-          description: >
-            At most this version count (1 keeps releases with no other stored version). Not below
-            `minVersions`.
-          schema: { type: integer, minimum: 0 }
-        - name: obtainableFirst
-          in: query
-          description: >
-            true keeps only releases with a Vinyl format and orders them by obtainability ahead of
-            `sort`, which then applies within each level: first those with another version under the
-            same master on CD or File, then those with another version that is a reissue, repress or
-            remaster or a later vinyl, then the rest (including releases without a master). CDr,
-            unofficial and missing versions do not count, nor does the release's own format. Only
-            stored releases are looked at. As a filter it also narrows an enrichment run.
-          schema: { type: string, enum: ["true"] }
-        - name: q
-          in: query
-          description: >
-            Search text, at most 200 characters. Every word must be in the title
-            or in one of the artist names, in any case.
-          schema: { type: string, maxLength: 200 }
-        - name: scrape
-          in: query
-          description: >
-            Only releases one of the user's own scrapes matched, by scrape id. A scrape that does
-            not exist, or belongs to another user, matches nothing.
-          schema: { type: integer }
-        - name: seller
-          in: query
-          description: >
-            Only releases this indexed seller lists for sale now (see `POST /sellers/{username}/index`),
-            by the username as `GET /sellers` returns it. A seller that is not indexed matches nothing.
-          schema: { type: string, maxLength: 200 }
+        - $ref: "#/components/parameters/Genre"
+        - $ref: "#/components/parameters/Style"
+        - $ref: "#/components/parameters/Format"
+        - $ref: "#/components/parameters/Country"
+        - $ref: "#/components/parameters/ExcludeCountry"
+        - $ref: "#/components/parameters/Tracks"
+        - $ref: "#/components/parameters/ExcludeGenre"
+        - $ref: "#/components/parameters/ExcludeStyle"
+        - $ref: "#/components/parameters/ExcludeFormat"
+        - $ref: "#/components/parameters/OnlyGenre"
+        - $ref: "#/components/parameters/OnlyStyle"
+        - $ref: "#/components/parameters/OnlyFormat"
+        - $ref: "#/components/parameters/NoLinks"
+        - $ref: "#/components/parameters/NoYear"
+        - $ref: "#/components/parameters/NoCountry"
+        - $ref: "#/components/parameters/NoStyles"
+        - $ref: "#/components/parameters/YearMin"
+        - $ref: "#/components/parameters/YearMax"
+        - $ref: "#/components/parameters/RatingCountMin"
+        - $ref: "#/components/parameters/RatingMin"
+        - $ref: "#/components/parameters/HaveMin"
+        - $ref: "#/components/parameters/HaveMax"
+        - $ref: "#/components/parameters/WantMin"
+        - $ref: "#/components/parameters/WantRatioMin"
+        - $ref: "#/components/parameters/MinForSale"
+        - $ref: "#/components/parameters/MaxForSale"
+        - $ref: "#/components/parameters/MinPrice"
+        - $ref: "#/components/parameters/MaxPrice"
+        - $ref: "#/components/parameters/MinVersions"
+        - $ref: "#/components/parameters/MaxVersions"
+        - $ref: "#/components/parameters/ObtainableFirst"
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/ScrapeFilter"
+        - $ref: "#/components/parameters/SellerFilter"
         - name: sort
           in: query
           description: >
@@ -239,6 +84,162 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReleaseListPageDto"
+        "400":
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+  /releases/deck:
+    get:
+      operationId: getReleaseDeck
+      summary: One batch of Explore's deck
+      description: >
+        The releases of a selection in a triage order, a batch at a time after a keyset cursor
+        (fader-ui docs/adr/0005-explore-is-a-deck.md). Takes the same filters as GET /releases.
+        Leaves out releases the user has faded (directly or through their master) or has hidden
+        (in their collection or on their wantlist), and releases an enrichment run found Discogs no
+        longer has. Each item carries everything a release card shows. 400 on invalid input, on a
+        cursor that is not one of ours, and on a cursor read in another sort, obtainableFirst or
+        Shuffle start. A cursor stays valid when the filters change or releases are faded.
+      parameters:
+        - $ref: "#/components/parameters/GenreCombo"
+        - $ref: "#/components/parameters/OnlyGenreCombo"
+        - $ref: "#/components/parameters/ExcludeGenreCombo"
+        - $ref: "#/components/parameters/StyleCombo"
+        - $ref: "#/components/parameters/OnlyStyleCombo"
+        - $ref: "#/components/parameters/ExcludeStyleCombo"
+        - $ref: "#/components/parameters/Genre"
+        - $ref: "#/components/parameters/Style"
+        - $ref: "#/components/parameters/Format"
+        - $ref: "#/components/parameters/Country"
+        - $ref: "#/components/parameters/ExcludeCountry"
+        - $ref: "#/components/parameters/Tracks"
+        - $ref: "#/components/parameters/ExcludeGenre"
+        - $ref: "#/components/parameters/ExcludeStyle"
+        - $ref: "#/components/parameters/ExcludeFormat"
+        - $ref: "#/components/parameters/OnlyGenre"
+        - $ref: "#/components/parameters/OnlyStyle"
+        - $ref: "#/components/parameters/OnlyFormat"
+        - $ref: "#/components/parameters/NoLinks"
+        - $ref: "#/components/parameters/NoYear"
+        - $ref: "#/components/parameters/NoCountry"
+        - $ref: "#/components/parameters/NoStyles"
+        - $ref: "#/components/parameters/YearMin"
+        - $ref: "#/components/parameters/YearMax"
+        - $ref: "#/components/parameters/RatingCountMin"
+        - $ref: "#/components/parameters/RatingMin"
+        - $ref: "#/components/parameters/HaveMin"
+        - $ref: "#/components/parameters/HaveMax"
+        - $ref: "#/components/parameters/WantMin"
+        - $ref: "#/components/parameters/WantRatioMin"
+        - $ref: "#/components/parameters/MinForSale"
+        - $ref: "#/components/parameters/MaxForSale"
+        - $ref: "#/components/parameters/MinPrice"
+        - $ref: "#/components/parameters/MaxPrice"
+        - $ref: "#/components/parameters/MinVersions"
+        - $ref: "#/components/parameters/MaxVersions"
+        - $ref: "#/components/parameters/ObtainableFirst"
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/ScrapeFilter"
+        - $ref: "#/components/parameters/SellerFilter"
+        - name: sort
+          in: query
+          description: >
+            shuffle walks the Shuffle ring (see start). -versions lists the most versions first.
+            -rarity ranks by wants per have (wants / max(haves, 1)), ties to the more wanted;
+            releases with no haves and wants known, or with more haves than the user's
+            rarityHaveMax setting, come last. -rating lists the best rated first and unrated
+            releases last. -year and year list by year, releases with no year last. With
+            obtainableFirst, the order runs once per obtainability level.
+          schema:
+            type: string
+            enum: [shuffle, -versions, -rarity, -rating, -year, year]
+            default: shuffle
+        - name: start
+          in: query
+          description: >
+            The Shuffle start, from 0 to 4294967295: the deck lists the releases whose shuffle key
+            is at or past it, then wraps to those below it, and ends where it began. The same start
+            gives the same deck. Picked at random when neither it nor a cursor gives one, and
+            returned. Ignored by the other sorts.
+          schema: { type: integer, minimum: 0, maximum: 4294967295 }
+        - name: cursor
+          in: query
+          description: The previous batch's nextCursor; omit for the first batch.
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: A batch of the deck
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseDeckDto"
+        "400":
+          description: Invalid query parameters or cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+  /releases/count:
+    get:
+      operationId: countReleases
+      summary: How many releases the deck of a selection holds
+      description: >
+        Counts what GET /releases/deck would list for the same filters, with the same exclusions.
+        A full count, slow on broad selections, so ask for it beside the first batch. Ignores sort,
+        start, cursor and limit. 400 on invalid filters.
+      parameters:
+        - $ref: "#/components/parameters/GenreCombo"
+        - $ref: "#/components/parameters/OnlyGenreCombo"
+        - $ref: "#/components/parameters/ExcludeGenreCombo"
+        - $ref: "#/components/parameters/StyleCombo"
+        - $ref: "#/components/parameters/OnlyStyleCombo"
+        - $ref: "#/components/parameters/ExcludeStyleCombo"
+        - $ref: "#/components/parameters/Genre"
+        - $ref: "#/components/parameters/Style"
+        - $ref: "#/components/parameters/Format"
+        - $ref: "#/components/parameters/Country"
+        - $ref: "#/components/parameters/ExcludeCountry"
+        - $ref: "#/components/parameters/Tracks"
+        - $ref: "#/components/parameters/ExcludeGenre"
+        - $ref: "#/components/parameters/ExcludeStyle"
+        - $ref: "#/components/parameters/ExcludeFormat"
+        - $ref: "#/components/parameters/OnlyGenre"
+        - $ref: "#/components/parameters/OnlyStyle"
+        - $ref: "#/components/parameters/OnlyFormat"
+        - $ref: "#/components/parameters/NoLinks"
+        - $ref: "#/components/parameters/NoYear"
+        - $ref: "#/components/parameters/NoCountry"
+        - $ref: "#/components/parameters/NoStyles"
+        - $ref: "#/components/parameters/YearMin"
+        - $ref: "#/components/parameters/YearMax"
+        - $ref: "#/components/parameters/RatingCountMin"
+        - $ref: "#/components/parameters/RatingMin"
+        - $ref: "#/components/parameters/HaveMin"
+        - $ref: "#/components/parameters/HaveMax"
+        - $ref: "#/components/parameters/WantMin"
+        - $ref: "#/components/parameters/WantRatioMin"
+        - $ref: "#/components/parameters/MinForSale"
+        - $ref: "#/components/parameters/MaxForSale"
+        - $ref: "#/components/parameters/MinPrice"
+        - $ref: "#/components/parameters/MaxPrice"
+        - $ref: "#/components/parameters/MinVersions"
+        - $ref: "#/components/parameters/MaxVersions"
+        - $ref: "#/components/parameters/ObtainableFirst"
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/ScrapeFilter"
+        - $ref: "#/components/parameters/SellerFilter"
+      responses:
+        "200":
+          description: The count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseCountDto"
         "400":
           description: Invalid query parameters
           content:
@@ -2105,6 +2106,142 @@ components:
       name: yearMax
       in: query
       schema: { type: integer }
+    NoYear:
+      name: noYear
+      in: query
+      description: "true keeps only releases with no year; with other no* flags (noCountry, noStyles), releases missing any of them"
+      schema:
+        type: string
+        enum: ["true"]
+    NoCountry:
+      name: noCountry
+      in: query
+      description: "true keeps only releases with no country; with other no* flags (noYear, noStyles), releases missing any of them"
+      schema:
+        type: string
+        enum: ["true"]
+    NoStyles:
+      name: noStyles
+      in: query
+      description: "true keeps only releases with no styles; with other no* flags (noYear, noCountry), releases missing any of them"
+      schema:
+        type: string
+        enum: ["true"]
+    RatingCountMin:
+      name: ratingCountMin
+      in: query
+      description: >
+        At least this many collectors have rated the release on Discogs. The count is only known
+        for enriched releases, so this leaves out the rest.
+      schema: { type: integer, minimum: 0 }
+    RatingMin:
+      name: ratingMin
+      in: query
+      description: >
+        The average rating on Discogs is at least this, from 0 to 5. The rating is only known
+        for enriched releases, so this leaves out the rest.
+      schema: { type: number, minimum: 0, maximum: 5 }
+    HaveMin:
+      name: haveMin
+      in: query
+      description: >
+        At least this many collectors have the release on Discogs. Haves, wants and the ratio are
+        only known for enriched releases, so using any of them leaves the others out.
+      schema: { type: integer, minimum: 0 }
+    HaveMax:
+      name: haveMax
+      in: query
+      description: >
+        At most this many collectors have the release on Discogs. Haves, wants and the ratio are
+        only known for enriched releases, so using any of them leaves the others out.
+      schema: { type: integer, minimum: 0 }
+    WantMin:
+      name: wantMin
+      in: query
+      description: At least this many collectors want the release on Discogs.
+      schema: { type: integer, minimum: 0 }
+    WantRatioMin:
+      name: wantRatioMin
+      in: query
+      description: >
+        At least this many wants per have (wants / max(haves, 1)), so 3 keeps releases wanted
+        three times as often as they are had.
+      schema: { type: number, exclusiveMinimum: 0 }
+    MinForSale:
+      name: minForSale
+      in: query
+      description: >
+        At least this many copies are for sale on Discogs. The count is only known for releases
+        fetched by the wantlist refresh, so this leaves out the rest.
+      schema: { type: integer, minimum: 0 }
+    MaxForSale:
+      name: maxForSale
+      in: query
+      description: >
+        At most this many copies are for sale on Discogs (0 keeps just those with none). The count
+        is only known for releases fetched by the wantlist refresh, so this leaves out the rest.
+        Not below `minForSale`.
+      schema: { type: integer, minimum: 0 }
+    MinPrice:
+      name: minPrice
+      in: query
+      description: >
+        The lowest price on Discogs is at least this, in euro (the currency prices are shown in).
+        Releases with no price in euro are left out.
+      schema: { type: number, minimum: 0 }
+    MaxPrice:
+      name: maxPrice
+      in: query
+      description: >
+        The lowest price on Discogs is at most this, in euro (the currency prices are shown in).
+        Releases with no price in euro are left out. Not below `minPrice`.
+      schema: { type: number, minimum: 0 }
+    MinVersions:
+      name: minVersions
+      in: query
+      description: >
+        At least this version count: how many stored releases share the release's master (1
+        without a master). Not the number of versions on Discogs.
+      schema: { type: integer, minimum: 0 }
+    MaxVersions:
+      name: maxVersions
+      in: query
+      description: >
+        At most this version count (1 keeps releases with no other stored version). Not below
+        `minVersions`.
+      schema: { type: integer, minimum: 0 }
+    ObtainableFirst:
+      name: obtainableFirst
+      in: query
+      description: >
+        true keeps only releases with a Vinyl format and orders them by obtainability ahead of
+        `sort`, which then applies within each level: first those with another version under the
+        same master on CD or File, then those with another version that is a reissue, repress or
+        remaster or a later vinyl, then the rest (including releases without a master). CDr,
+        unofficial and missing versions do not count, nor does the release's own format. Only
+        stored releases are looked at. As a filter it also narrows an enrichment run.
+      schema: { type: string, enum: ["true"] }
+    Search:
+      name: q
+      in: query
+      description: >
+        Search text, at most 200 characters. Every word must be in the title
+        or in one of the artist names, in any case.
+      schema: { type: string, maxLength: 200 }
+    ScrapeFilter:
+      name: scrape
+      in: query
+      description: >
+        Only releases one of the user's own scrapes matched, by scrape id. A scrape that does
+        not exist, or belongs to another user, matches nothing.
+      schema: { type: integer }
+    SellerFilter:
+      name: seller
+      in: query
+      description: >
+        Only releases this indexed seller lists for sale now (see `POST /sellers/{username}/index`),
+        by the username as `GET /sellers` returns it. A seller that is not indexed matches nothing.
+      schema: { type: string, maxLength: 200 }
   schemas:
     IndexStartedDto:
       type: object
@@ -2318,7 +2455,7 @@ components:
 
     ReleaseListPageDto:
       type: object
-      required: [items, page, pageSize, total, fadedCount]
+      required: [items, page, pageSize, total]
       properties:
         items:
           type: array
@@ -2329,9 +2466,6 @@ components:
         total:
           type: integer
           description: Releases matching the current filters, faded ones excluded.
-        fadedCount:
-          type: integer
-          description: How many releases the user has faded. Ignores filters.
 
     ReleaseFilterOptionsDto:
       type: object
@@ -3147,11 +3281,34 @@ components:
         data_quality: { type: string }
         status: { type: string }
 
+    ReleaseDeckDto:
+      type: object
+      required: [items, nextCursor, start]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReleaseDetailDto"
+        nextCursor:
+          type: string
+          nullable: true
+          description: Pass as cursor for the next batch; null once the deck has run out.
+        start:
+          type: integer
+          nullable: true
+          description: The Shuffle start the batch was read from (picked when none was given); null for the other sorts.
+
+    ReleaseCountDto:
+      type: object
+      required: [total]
+      properties:
+        total: { type: integer }
+
     ReleaseDetailDto:
       type: object
       description: >
         Served from our own database.
-      required: [id, title, year, country, thumb, lowestPrice, lowestPriceCurrency, artists, labels, tracklist, videos]
+      required: [id, title, year, country, thumb, lowestPrice, lowestPriceCurrency, formats, masterId, ratingAverage, ratingCount, versionCount, enriched, artists, labels, tracklist, videos]
       properties:
         id: { type: integer }
         title: { type: string }
@@ -3175,6 +3332,25 @@ components:
         styles:
           type: array
           items: { type: string }
+        formats:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReleaseFormatDto"
+        masterId:
+          type: integer
+          nullable: true
+          description: The release's Discogs master; null without one.
+        ratingAverage:
+          type: number
+          nullable: true
+          description: Discogs community rating; null until an enrichment run has fetched the release.
+        ratingCount: { type: integer, nullable: true }
+        versionCount:
+          type: integer
+          description: Stored releases under the same master, this one included (1 without a master); what fading its master clears.
+        enriched:
+          type: boolean
+          description: The release has been fetched from the Discogs API, so it has more than the data dump's row.
         artists:
           type: array
           items:

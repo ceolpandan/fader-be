@@ -36,6 +36,4 @@ export interface ReleaseListPageDto {
   pageSize: number;
   /** Releases matching the current filters (faded ones already excluded). */
   total: number;
-  /** How many releases the signed-in user has faded. Ignores filters. */
-  fadedCount: number;
 }

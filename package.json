@@ -17,6 +17,7 @@
     "db:dedupe-videos": "ts-node --transpile-only scripts/dedupe-videos.ts",
     "db:requeue-have-want": "ts-node --transpile-only scripts/requeue-have-want.ts",
     "db:requeue-raw": "ts-node --transpile-only scripts/requeue-raw-release.ts",
+    "bench:deck": "ts-node --transpile-only scripts/bench-deck.ts",
     "docs:db": "ts-node --transpile-only scripts/generate-dbml.ts",
     "docs:deps": "depcruise src --config .dependency-cruiser.cjs --exclude \"^(node_modules|crypto|fs|os|path|zlib|string_decoder|src/discogs-client.test)\" --collapse \"^src/[^/]+\" --output-type mermaid > docs/architecture/modules.mmd",
     "deps:check": "depcruise src --config .dependency-cruiser.cjs",
