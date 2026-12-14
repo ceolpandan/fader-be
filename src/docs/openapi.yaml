@@ -2133,6 +2133,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorDto"
+  /settings/last-selection:
+    get:
+      operationId: getLastSelection
+      summary: The Explore query the signed-in user last browsed
+      description: >
+        Where `/explore` with no params takes the user back to (fader-ui#168). An empty query when
+        nothing is stored.
+      responses:
+        "200":
+          description: The last selection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LastSelectionDto"
+    put:
+      operationId: putLastSelection
+      summary: Store the Explore query the signed-in user is browsing
+      description: >
+        Replaces the stored query. A leading "?" is dropped. The query is stored as given, not
+        parsed; an empty one means every release.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LastSelectionDto"
+      responses:
+        "200":
+          description: The query as stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LastSelectionDto"
+        "400":
+          description: The query is not a string or is longer than 4096 characters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
   /masters/{id}:
     get:
       operationId: getMaster
@@ -3312,6 +3351,18 @@ components:
         rarityHaveMax:
           type: integer
           minimum: 1
+
+    LastSelectionDto:
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+          maxLength: 4096
+          description: >
+            The Explore query the user last browsed, without the leading "?" (fader-ui leaves out
+            the page, the open release, the scrape view and the Shuffle start). Empty when they
+            never browsed or last cleared every filter.
 
     FadedItemDto:
       type: object
