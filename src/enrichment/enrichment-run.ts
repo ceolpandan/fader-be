@@ -5,7 +5,6 @@ import type { Db } from "../db/client";
 import { isNotFadedFor } from "../db/fades";
 import { isNotMissing } from "../db/missing";
 import {
-  DEFAULT_RARITY_HAVE_MAX,
   discogsQueueJobs,
   enrichmentNotFound,
   enrichmentRuns,
@@ -63,7 +62,7 @@ interface Scope {
 }
 
 function scopeOf(db: Db, uid: string, query: string, fresh: boolean): Scope | RunScopeError {
-  const parsed = parseReleaseQuery({ query: queryObject(query) }, DEFAULT_RARITY_HAVE_MAX, uid);
+  const parsed = parseReleaseQuery({ query: queryObject(query) }, uid);
   if ("error" in parsed) return parsed;
   const { filters, combinations } = parsed.query;
 

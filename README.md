@@ -30,7 +30,8 @@ Server starts on `http://localhost:3000` (override with `PORT`).
 
 ### Stored releases
 
-- `GET /releases` — paginated, filterable list of the stored releases (`?page=&pageSize=&sort=` and the filters)
+- `GET /releases/deck` — one batch of Explore's deck: the releases of a selection (the filters) in a triage order, after a keyset cursor
+- `GET /releases/count` — how many releases that deck holds
 - `GET /releases/filter-options` — the genres, styles, formats and countries the filter dialog offers, most common first
 
 ### Seller indexing
@@ -39,7 +40,7 @@ Server starts on `http://localhost:3000` (override with `PORT`).
 - `GET /sellers` — the indexed sellers, with their for-sale and faded counts and their coverage
 - `GET /sellers/:username` — status and progress of the current run, with its scan passes
 - `DELETE /sellers/:username` — remove a seller and stop its run
-- `GET /releases?seller=<username>` — Explore's filter: only what the seller lists for sale now
+- `GET /releases/deck?seller=<username>` — Explore's filter: only what the seller lists for sale now
 
 ### Discogs token
 

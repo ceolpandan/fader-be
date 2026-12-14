@@ -1,6 +1,6 @@
 # Obtainability is judged from the master's other versions and stored per release
 
-A collector looking for rare, expensive vinyl wants to see first the ones whose music they have a chance of getting another way: a CD or digital version to buy or find, or a cheaper pressing. `obtainableFirst` on `GET /releases` orders by `releases.obtainability` ahead of the chosen sort and keeps vinyl only (the CD being the expensive one is of no interest).
+A collector looking for rare, expensive vinyl wants to see first the ones whose music they have a chance of getting another way: a CD or digital version to buy or find, or a cheaper pressing. `obtainableFirst` on `GET /releases` (now `GET /releases/deck`) orders by `releases.obtainability` ahead of the chosen sort and keeps vinyl only (the CD being the expensive one is of no interest).
 
 ## The levels
 

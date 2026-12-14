@@ -46,22 +46,6 @@ export function createReleasesRouter(deps: ReleasesRouterDeps): Router {
     res.json(dto);
   });
 
-  router.get("/", async (req, res) => {
-    // The scans behind the list run on a worker thread, so they don't block other requests or the queue.
-    const abort = new AbortController();
-    res.on("close", () => abort.abort());
-    const result = await deps.readRunner.run(
-      "listReleases",
-      { query: { ...req.query }, uid: req.user!.uid },
-      { signal: abort.signal },
-    );
-    if ("error" in result) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    res.json(result.page);
-  });
-
   /** One batch of Explore's deck, after `cursor` (fader-ui docs/adr/0005-explore-is-a-deck.md). */
   router.get("/deck", async (req, res) => {
     const abort = new AbortController();

@@ -521,8 +521,8 @@ describe("fade", () => {
   });
 
   describe("hiding faded releases", () => {
-    const ids = (res: { body: { items: { releaseId: number }[] } }) =>
-      res.body.items.map((i) => i.releaseId).sort();
+    const ids = (res: { body: { items: { id: number }[] } }) =>
+      res.body.items.map((i) => i.id).sort();
 
     beforeEach(() => {
       // 111 and 112 are versions of master 900, 555 has no master, 300 is a different master
@@ -536,14 +536,14 @@ describe("fade", () => {
       const user = asUser(app, "u1");
       await user.post("/fade").send({ releaseId: 111 });
 
-      expect(ids(await user.get("/releases"))).toEqual([300, 555]);
+      expect(ids(await user.get("/releases/deck"))).toEqual([300, 555]);
     });
 
     it("hides a faded release that has no master", async () => {
       const user = asUser(app, "u1");
       await user.post("/fade").send({ releaseId: 555 });
 
-      expect(ids(await user.get("/releases"))).toEqual([111, 112, 300]);
+      expect(ids(await user.get("/releases/deck"))).toEqual([111, 112, 300]);
     });
 
     it("hides a version that is added to a faded master later", async () => {
@@ -551,22 +551,21 @@ describe("fade", () => {
       await user.post("/fade").send({ masterId: 900 });
       seedRelease(113, 900);
 
-      expect(ids(await user.get("/releases"))).toEqual([300, 555]);
+      expect(ids(await user.get("/releases/deck"))).toEqual([300, 555]);
     });
 
     it("does not hide anything for other users", async () => {
       await asUser(app, "u1").post("/fade").send({ releaseId: 111 });
 
-      const res = await asUser(app, "u2").get("/releases");
-      expect(res.body.items).toHaveLength(4);
-      expect(res.body).toMatchObject({ total: 4 });
+      expect((await asUser(app, "u2").get("/releases/deck")).body.items).toHaveLength(4);
+      expect((await asUser(app, "u2").get("/releases/count")).body).toEqual({ total: 4 });
     });
 
     it("counts the releases left after fades and filters", async () => {
       const user = asUser(app, "u1");
       await user.post("/fade").send({ releaseId: 111 });
 
-      const res = await user.get("/releases?style=Ambient");
+      const res = await user.get("/releases/count?style=Ambient");
 
       expect(res.body).toMatchObject({ total: 1 });
     });

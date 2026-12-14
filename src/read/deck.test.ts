@@ -121,7 +121,7 @@ describe("deck reads", () => {
 
   it("counts the same whether a filter leads the count or not", () => {
     const count = (query: Record<string, string>) => {
-      const result = countDeck(db, query, UID, RARITY_HAVE_MAX);
+      const result = countDeck(db, query, UID);
       if ("error" in result) throw new Error(result.error);
       return result.count.total;
     };

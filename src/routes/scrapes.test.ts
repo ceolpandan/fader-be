@@ -136,9 +136,9 @@ describe("scrapes", () => {
   it("takes every pressing a line fits and no release of another artist", async () => {
     const created = await upload("u1", "Pressings", "Primary Sequence - Strange Things Happening");
 
-    const list = await asUser(app, "u1").get(`/releases?scrape=${created.body.id}`);
+    const list = await asUser(app, "u1").get(`/releases/deck?scrape=${created.body.id}`);
 
-    expect(list.body.items.map((item: { releaseId: number }) => item.releaseId)).toEqual([2, 3]);
+    expect(list.body.items.map((item: { id: number }) => item.id).sort()).toEqual([2, 3]);
   });
 
   it("lists a collector's scrapes, oldest first", async () => {
@@ -185,7 +185,7 @@ describe("scrapes", () => {
 
     expect((await asUser(app, "u1").get("/scrapes")).body).toEqual([]);
     expect((await asUser(app, "u1").get(`/scrapes/${created.body.id}/unmatched`)).status).toBe(404);
-    expect((await asUser(app, "u1").get(`/releases?scrape=${created.body.id}`)).body.total).toBe(0);
+    expect((await asUser(app, "u1").get(`/releases/count?scrape=${created.body.id}`)).body.total).toBe(0);
   });
 
   it("keeps one collector's scrape out of another's reach", async () => {
@@ -195,7 +195,7 @@ describe("scrapes", () => {
     expect((await asUser(app, "u2").get(`/scrapes/${id}/unmatched`)).status).toBe(404);
     expect((await asUser(app, "u2").patch(`/scrapes/${id}`).send({ name: "Mine" })).status).toBe(404);
     expect((await asUser(app, "u2").delete(`/scrapes/${id}`)).status).toBe(404);
-    expect((await asUser(app, "u2").get(`/releases?scrape=${id}`)).body.total).toBe(0);
+    expect((await asUser(app, "u2").get(`/releases/count?scrape=${id}`)).body.total).toBe(0);
   });
 
   it("lets an enrichment run take just a scrape's releases", async () => {
@@ -219,8 +219,8 @@ describe("scrapes", () => {
       expect(res.body).toMatchObject({ releaseCount: 1, unmatchedCount: 1 });
       const unmatched = await asUser(app, "u1").get(`/scrapes/${created.body.id}/unmatched`);
       expect(unmatched.body.lines).toEqual([{ position: 1, line: "Also - Missing", searchStatus: null }]);
-      const list = await asUser(app, "u1").get(`/releases?scrape=${created.body.id}`);
-      expect(list.body.items.map((item: { releaseId: number }) => item.releaseId)).toEqual([1]);
+      const list = await asUser(app, "u1").get(`/releases/deck?scrape=${created.body.id}`);
+      expect(list.body.items.map((item: { id: number }) => item.id).sort()).toEqual([1]);
     });
 
     it("does not count a release the scrape already holds twice", async () => {
@@ -273,8 +273,8 @@ describe("scrapes", () => {
         expect(res.body).toMatchObject({ releaseCount: 1, unmatchedCount: 0 });
         expect(fetched).toEqual([500]);
         expect((await asUser(app, "u1").get("/releases/500")).body.title).toBe("Fetched From Discogs");
-        const list = await asUser(app, "u1").get(`/releases?scrape=${created.body.id}`);
-        expect(list.body.items.map((item: { releaseId: number }) => item.releaseId)).toEqual([500]);
+        const list = await asUser(app, "u1").get(`/releases/deck?scrape=${created.body.id}`);
+        expect(list.body.items.map((item: { id: number }) => item.id).sort()).toEqual([500]);
       });
 
       it("leaves the line and the catalogue as they were when Discogs has no such release", async () => {
@@ -304,8 +304,8 @@ describe("scrapes", () => {
 
         expect(res.status).toBe(200);
         expect(fetched).toEqual([8]);
-        const list = await asUser(app, "u1").get(`/releases?scrape=${created.body.id}`);
-        expect(list.body.items.map((item: { releaseId: number }) => item.releaseId)).toEqual([8]);
+        const list = await asUser(app, "u1").get(`/releases/deck?scrape=${created.body.id}`);
+        expect(list.body.items.map((item: { id: number }) => item.id).sort()).toEqual([8]);
       });
 
       it("rejects a release flagged missing that Discogs still does not have", async () => {
@@ -451,6 +451,6 @@ describe("scrapes", () => {
   });
 
   it("rejects a scrape filter that is not an integer", async () => {
-    expect((await asUser(app, "u1").get("/releases?scrape=abc")).status).toBe(400);
+    expect((await asUser(app, "u1").get("/releases/deck?scrape=abc")).status).toBe(400);
   });
 });

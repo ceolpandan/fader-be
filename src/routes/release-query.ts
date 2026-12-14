@@ -1,4 +1,4 @@
-import { asc, desc, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
+import { gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 import type { Request } from "express";
 import { PRICE_CURRENCY } from "../dto/price";
 import {
@@ -10,11 +10,6 @@ import {
   scrapes,
   sellerInventory,
 } from "../db/schema";
-
-const SORT_FIELDS = ["title", "year", "artist", "format", "rating", "tracks", "versions"] as const;
-type SortField = (typeof SORT_FIELDS)[number];
-// Rarity only has a descending order (the rarest first), and styles only an ascending one (the fewest first).
-const SORT_OPTIONS = [...SORT_FIELDS.flatMap((field) => [field, `-${field}`]), "-rarity", "styles"] as string[];
 
 export function parseCommaSeparated(value: unknown): string[] {
   if (typeof value !== "string" || value.length === 0) return [];
@@ -151,29 +146,8 @@ function trackCountFilter(values: string[]): SQL {
   return sql`(${sql.join(conditions, sql` OR `)})`;
 }
 
-function sortColumn(field: SortField) {
-  switch (field) {
-    case "title":
-      return releases.title;
-    case "year":
-      return releases.year;
-    case "artist":
-      return releases.artistSort;
-    case "format":
-      return releases.formatSort;
-    case "rating":
-      return releases.ratingAverage;
-    case "tracks":
-      return releases.trackCount;
-    case "versions":
-      return releases.versionCount;
-  }
-}
-
-/** The paging, filters and sort shared by every endpoint that lists releases. */
+/** The filters shared by every endpoint that reads a selection of releases. */
 export interface ReleaseQuery {
-  page: number;
-  pageSize: number;
   /** Conditions on `releases` for the filters; AND them with the endpoint's own scope. */
   filters: SQL[];
   /**
@@ -182,8 +156,6 @@ export interface ReleaseQuery {
    * endpoints AND it in.
    */
   combinations: SQL | null;
-  /** ORDER BY terms, with the release id as the final tie-break. */
-  orderBy: SQL[];
 }
 
 function parseOptionalInt(value: unknown, name: string): { value?: number; error?: string } {
@@ -216,19 +188,15 @@ function parseOptionalRating(value: unknown, name: string): { value?: number; er
   return Number.isFinite(parsed) && parsed >= 0 && parsed <= 5 ? { value: parsed } : { error: `${name} must be a number from 0 to 5` };
 }
 
-/** Reads `page`, `pageSize`, the filters and `sort` from the query string; `error` is the 400 message. */
+/**
+ * Reads the filters from the query string; `error` is the 400 message. Params it does not know
+ * (the deck's sort, cursor and the like) are left to the caller.
+ */
 export function parseReleaseQuery(
   req: Pick<Request, "query">,
-  /** The user's rarity ceiling: releases with more haves are unranked by `sort=-rarity`. */
-  rarityHaveMax: number,
   /** Whose scrapes the `scrape` filter may name. */
   uid: string,
 ): { query: ReleaseQuery } | { error: string } {
-  const page = Number(req.query.page ?? 1);
-  const pageSize = Number(req.query.pageSize ?? 50);
-  if (!Number.isInteger(page) || page < 1) return { error: "page must be a positive integer" };
-  if (!Number.isInteger(pageSize) || pageSize < 1) return { error: "pageSize must be a positive integer" };
-
   const yearMin = parseOptionalInt(req.query.yearMin, "yearMin");
   if (yearMin.error) return { error: yearMin.error };
   const yearMax = parseOptionalInt(req.query.yearMax, "yearMax");
@@ -271,13 +239,6 @@ export function parseReleaseQuery(
   if (minVersions.value !== undefined && maxVersions.value !== undefined && minVersions.value > maxVersions.value) {
     return { error: "minVersions cannot be above maxVersions" };
   }
-
-  const sortParam =(req.query.sort as string | undefined) ?? "title";
-  if (!SORT_OPTIONS.includes(sortParam)) {
-    return { error: `sort must be one of ${SORT_OPTIONS.join(", ")}` };
-  }
-  const isDescending = sortParam.startsWith("-");
-  const sortField = (isDescending ? sortParam.slice(1) : sortParam) as SortField | "rarity" | "styles";
 
   const genre = parseCommaSeparated(req.query.genre);
   const style = parseCommaSeparated(req.query.style);
@@ -404,37 +365,5 @@ export function parseReleaseQuery(
 
   const combinations = combinationFilters.length > 0 ? sql`(${sql.join(combinationFilters, sql` AND `)})` : null;
 
-  /** The result for a sort; with obtainable first, the levels come ahead of it. */
-  const sortedBy = (sort: SQL[]) => ({
-    query: {
-      page,
-      pageSize,
-      filters,
-      combinations,
-      orderBy: obtainableFirst ? [asc(releases.obtainability), ...sort] : sort,
-    },
-  });
-
-  if (sortField === "rarity") {
-    // Wants per have, a release nobody has counting as one have. Releases without counts, or with
-    // more haves than the ceiling, have no rank and go last; ties go to the one more wanted.
-    const unranked = sql`(${releases.haveCount} IS NULL OR ${releases.wantCount} IS NULL OR ${releases.haveCount} > ${rarityHaveMax})`;
-    const ratio = sql`${releases.wantCount} * 1.0 / MAX(${releases.haveCount}, 1)`;
-    return sortedBy([unranked, sql`${ratio} DESC`, desc(releases.wantCount), asc(releases.title), sql`${releases.id}`]);
-  }
-
-  if (sortField === "styles") {
-    // The fewest styles first; ties fall back to the title.
-    return sortedBy([sql`json_array_length(${releases.styles})`, asc(releases.title), sql`${releases.id}`]);
-  }
-
-  const orderExpr = sortColumn(sortField);
-  // Releases never enriched have no rating, and one with no tracklist has no known track count: both go last.
-  const nullsLast =
-    sortField === "rating"
-      ? [sql`${releases.ratingAverage} IS NULL`]
-      : sortField === "tracks"
-        ? [sql`${releases.trackCount} = 0`]
-        : [];
-  return sortedBy([...nullsLast, isDescending ? desc(orderExpr) : asc(orderExpr), sql`${releases.id}`]);
+  return { query: { filters, combinations } };
 }

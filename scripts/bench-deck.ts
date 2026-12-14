@@ -67,7 +67,7 @@ for (const [label, queryString] of SELECTIONS) {
     if ("error" in first) throw new Error(`${label}: ${first.error}`);
     const cursor = first.deck.nextCursor;
     const [, nextMs] = cursor ? time(() => readDeck(db, { ...query, cursor }, uid, rarityHaveMax)) : [null, 0];
-    const [counted, countMs] = time(() => countDeck(db, query, uid, rarityHaveMax));
+    const [counted, countMs] = time(() => countDeck(db, query, uid));
     if ("error" in counted) throw new Error(`${label}: ${counted.error}`);
     console.log(
       `${(run === 1 ? label : "").padEnd(38)} ${String(run).padEnd(4)} ${fmt(firstMs)} ${cursor ? fmt(nextMs) : "     (end)"} ${fmt(countMs)}  ${counted.count.total.toLocaleString("en")}`,

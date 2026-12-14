@@ -27,8 +27,8 @@ flowchart LR
 
 ## Browse releases (the hot read path)
 
-`GET /releases` parses the filter query, builds a Drizzle `WHERE` and runs it against `releases`
-and the side tables. This is the path where the schema's composite and expression indexes
+`GET /releases/deck` parses the filter query, builds a Drizzle `WHERE` and walks a sort index
+after a keyset cursor (fader-ui ADR 0005); `GET /releases/count` counts the same selection. This is the path where the schema's composite and expression indexes
 (`schema.dbml`) decide the cost, not the language.
 
 ```mermaid
@@ -38,16 +38,14 @@ sequenceDiagram
   participant R as routes/releases
   participant Q as parseReleaseQuery
   participant DB as SQLite
-  UI->>MW: GET /releases?filters&sort&page
+  UI->>MW: GET /releases/deck?filters&sort&cursor
   MW->>MW: verify Firebase ID token (firebase-admin)
   MW->>R: req.user.uid
-  R->>Q: parse and validate query
-  Q-->>R: WHERE parts, sort, page
-  R->>DB: COUNT matching (not missing, not faded for uid)
-  R->>DB: SELECT page (same WHERE, ORDER BY, LIMIT, OFFSET)
-  R->>DB: COUNT faded (for the fadedCount badge)
-  DB-->>R: total, rows, fadedCount
-  R-->>UI: ReleaseListDto
+  R->>Q: parse and validate the filters
+  Q-->>R: WHERE parts
+  R->>DB: SELECT a batch after the cursor (not missing, faded, hidden, passed or blind buy for uid)
+  DB-->>R: rows
+  R-->>UI: ReleaseDeckDto (items, nextCursor, start)
 ```
 
 ## Fade (user waits for a lookup)
@@ -127,8 +125,7 @@ sequenceDiagram
 
 These are hypotheses to check with measurements (see fader-ui issue for tracing), not findings.
 
-- `GET /releases` runs three queries per request (total, page, faded count); the two counts are
-  `COUNT`s over a filtered set, a candidate for caching or cheaper counting.
+- `GET /releases/count` is a `COUNT` over a filtered set, a candidate for caching or cheaper counting.
 - Enrichment and fade lookups wait on Discogs pacing and the rate limit, so a faster language
   changes almost nothing there.
 - The read path is bound by SQLite and its indexes. The SQL and the schema move with you; the

@@ -6,97 +6,15 @@ info:
     Boundary between the extension and Discogs' API. Wraps GET /masters/{id} and
     GET and POST /fade — master DTOs are currently unscoped (all Discogs response
     fields kept as-is). GET /releases/{id} serves a trimmed release from our
-    own database, and GET /releases lists and filters the releases stored there.
+    own database, and GET /releases/deck and /releases/count read selections of them.
 paths:
-  /releases:
-    get:
-      operationId: listReleases
-      summary: List every release
-      description: >
-        Pages, filters and sorts the stored releases; 400 on invalid input.
-        Releases the user has faded (directly or through their master) are
-        left out of items and total, and so are releases an enrichment run
-        found Discogs no longer has. Sorting by rating puts releases that were
-        never enriched last in either direction.
-      parameters:
-        - name: page
-          in: query
-          schema: { type: integer, default: 1 }
-        - name: pageSize
-          in: query
-          schema: { type: integer, default: 50 }
-        - $ref: "#/components/parameters/GenreCombo"
-        - $ref: "#/components/parameters/OnlyGenreCombo"
-        - $ref: "#/components/parameters/ExcludeGenreCombo"
-        - $ref: "#/components/parameters/StyleCombo"
-        - $ref: "#/components/parameters/OnlyStyleCombo"
-        - $ref: "#/components/parameters/ExcludeStyleCombo"
-        - $ref: "#/components/parameters/Genre"
-        - $ref: "#/components/parameters/Style"
-        - $ref: "#/components/parameters/Format"
-        - $ref: "#/components/parameters/Country"
-        - $ref: "#/components/parameters/ExcludeCountry"
-        - $ref: "#/components/parameters/Tracks"
-        - $ref: "#/components/parameters/ExcludeGenre"
-        - $ref: "#/components/parameters/ExcludeStyle"
-        - $ref: "#/components/parameters/ExcludeFormat"
-        - $ref: "#/components/parameters/OnlyGenre"
-        - $ref: "#/components/parameters/OnlyStyle"
-        - $ref: "#/components/parameters/OnlyFormat"
-        - $ref: "#/components/parameters/NoLinks"
-        - $ref: "#/components/parameters/NoYear"
-        - $ref: "#/components/parameters/NoCountry"
-        - $ref: "#/components/parameters/NoStyles"
-        - $ref: "#/components/parameters/YearMin"
-        - $ref: "#/components/parameters/YearMax"
-        - $ref: "#/components/parameters/RatingCountMin"
-        - $ref: "#/components/parameters/RatingMin"
-        - $ref: "#/components/parameters/HaveMin"
-        - $ref: "#/components/parameters/HaveMax"
-        - $ref: "#/components/parameters/WantMin"
-        - $ref: "#/components/parameters/WantRatioMin"
-        - $ref: "#/components/parameters/MinForSale"
-        - $ref: "#/components/parameters/MaxForSale"
-        - $ref: "#/components/parameters/MinPrice"
-        - $ref: "#/components/parameters/MaxPrice"
-        - $ref: "#/components/parameters/MinVersions"
-        - $ref: "#/components/parameters/MaxVersions"
-        - $ref: "#/components/parameters/ObtainableFirst"
-        - $ref: "#/components/parameters/Search"
-        - $ref: "#/components/parameters/ScrapeFilter"
-        - $ref: "#/components/parameters/SellerFilter"
-        - name: sort
-          in: query
-          description: >
-            -rarity ranks by wants per have (wants / max(haves, 1)), the most wanted first, and has no
-            ascending order. Releases with no haves and wants known, or with more haves than the
-            user's rarityHaveMax setting, come last.
-            styles puts the releases with the fewest styles first, and has no descending order.
-          schema:
-            type: string
-            enum:
-              [title, -title, year, -year, artist, -artist, format, -format, rating, -rating, tracks, -tracks, versions, -versions, -rarity, styles]
-            default: title
-      responses:
-        "200":
-          description: Paginated releases
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReleaseListPageDto"
-        "400":
-          description: Invalid query parameters
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorDto"
   /releases/deck:
     get:
       operationId: getReleaseDeck
       summary: One batch of Explore's deck
       description: >
         The releases of a selection in a triage order, a batch at a time after a keyset cursor
-        (fader-ui docs/adr/0005-explore-is-a-deck.md). Takes the same filters as GET /releases.
+        (fader-ui docs/adr/0005-explore-is-a-deck.md). Takes the selection filters below.
         Leaves out releases the user has faded (directly or through their master), has hidden
         (in their collection or on their wantlist), has marked Blind buy or has passed (see
         passed), and releases an enrichment run found Discogs no longer has. Each item carries
@@ -2465,7 +2383,7 @@ components:
       in: query
       description: >
         true keeps only releases with a Vinyl format and orders them by obtainability ahead of
-        `sort`, which then applies within each level: first those with another version under the
+        the deck's `sort`, which then applies within each level: first those with another version under the
         same master on CD or File, then those with another version that is a reissue, repress or
         remaster or a later vinyl, then the rest (including releases without a master). CDr,
         unofficial and missing versions do not count, nor does the release's own format. Only
@@ -2659,50 +2577,6 @@ components:
         id: { type: integer }
         name: { type: string }
 
-    ReleaseListItemDto:
-      type: object
-      required:
-        [releaseId, title, year, country, genres, styles, formats, ratingAverage, ratingCount, thumb, artists, labels, versionCount, inWantlist]
-      properties:
-        releaseId: { type: integer }
-        title: { type: string }
-        year: { type: integer, nullable: true }
-        country: { type: string, nullable: true }
-        genres:
-          type: array
-          items: { type: string }
-        styles:
-          type: array
-          items: { type: string }
-        formats:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReleaseFormatDto"
-        ratingAverage:
-          type: number
-          nullable: true
-          description: Discogs community rating; null until an enrichment run has fetched the release.
-        ratingCount: { type: integer, nullable: true }
-        thumb:
-          type: string
-          nullable: true
-          description: Cover thumbnail URL on Discogs; null until an enrichment run has fetched the release, or when Discogs has none.
-        artists:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReleaseArtistDto"
-        labels:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReleaseLabelDto"
-        versionCount:
-          type: integer
-          minimum: 1
-          description: Stored releases under the same master, this one included (1 without a master). What fading its master clears.
-        inWantlist:
-          type: boolean
-          description: The release is on the signed-in user's wantlist, as the last sync saw it.
-
     ReleaseLabelDto:
       type: object
       required: [id, name]
@@ -2710,20 +2584,6 @@ components:
         id: { type: integer }
         name: { type: string }
         catno: { type: string }
-
-    ReleaseListPageDto:
-      type: object
-      required: [items, page, pageSize, total]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReleaseListItemDto"
-        page: { type: integer }
-        pageSize: { type: integer }
-        total:
-          type: integer
-          description: Releases matching the current filters, faded ones excluded.
 
     ReleaseFilterOptionsDto:
       type: object
