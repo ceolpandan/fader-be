@@ -6,17 +6,16 @@ import {
   discogsProfiles,
   discogsQueueJobs,
   discogsTokens,
-  fades,
   hiddenReleases,
   releases,
   wantlistItems,
   type DiscogsSyncPayload,
-  type ReleaseArtistStub,
 } from "../db/schema";
 import type { DiscogsCollectionResponse, DiscogsListItem, DiscogsWantlistResponse } from "../types/discogs-api";
 import { AVAILABILITY_PRIORITY, NonRetryableError, PACING_MS, SYNC_PRIORITY, type EnqueueInput, type JobHandler } from "../queue/discogs-queue";
 import { logger } from "../util/logger";
-import { enqueueFadeLookup, hasStoredVersions } from "./fade-lookup-handler";
+import { enqueueFadeLookup } from "./fade-lookup-handler";
+import { hideListedReleases, toEntry, type ListEntry } from "./listed-releases";
 
 export interface DiscogsSyncHandlerDeps {
   db: Db;
@@ -34,28 +33,7 @@ export function syncRunId(uid: string): string {
   return `discogs-sync:${uid}`;
 }
 
-interface ListEntry {
-  releaseId: number;
-  /** Null for a release without a master (Discogs sends `0`). */
-  masterId: number | null;
-  title: string;
-  artists: ReleaseArtistStub[];
-  addedAt: Date | null;
-}
-
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-function toEntry(item: DiscogsListItem): ListEntry {
-  const info = item.basic_information;
-  const addedAt = item.date_added ? new Date(item.date_added) : null;
-  return {
-    releaseId: item.id,
-    masterId: info.master_id || null,
-    title: info.title,
-    artists: (info.artists ?? []).map((artist) => ({ id: artist.id, name: artist.name })),
-    addedAt: addedAt && !Number.isNaN(addedAt.getTime()) ? addedAt : null,
-  };
-}
 
 /** One entry per release: a collection holds a release once per copy, but the mirror keeps one row. */
 function uniqueByRelease(items: DiscogsListItem[]): ListEntry[] {
@@ -212,39 +190,7 @@ export function createDiscogsSyncHandler(deps: DiscogsSyncHandlerDeps): JobHandl
           .run();
       }
 
-      const masters = new Map<number, ListEntry>();
-      for (const entry of hiddenNow.values()) {
-        deps.db.insert(hiddenReleases).values({ uid, releaseId: entry.releaseId }).onConflictDoNothing().run();
-        deps.db
-          .delete(fades)
-          .where(and(eq(fades.uid, uid), eq(fades.kind, "release"), eq(fades.id, entry.releaseId)))
-          .run();
-        if (entry.masterId !== null && !masters.has(entry.masterId)) masters.set(entry.masterId, entry);
-      }
-
-      for (const [masterId, entry] of masters) {
-        const existing = deps.db
-          .select({ id: fades.id })
-          .from(fades)
-          .where(and(eq(fades.uid, uid), eq(fades.kind, "master"), eq(fades.id, masterId)))
-          .get();
-        if (existing) continue;
-
-        const needsLookup = !hasStoredVersions(deps.db, masterId);
-        deps.db
-          .insert(fades)
-          .values({
-            uid,
-            kind: "master",
-            id: masterId,
-            createdAt: now,
-            lookupStatus: needsLookup ? "pending" : "done",
-            title: entry.title,
-            artists: entry.artists,
-          })
-          .run();
-        if (needsLookup) lookups.push(masterId);
-      }
+      lookups.push(...hideListedReleases(deps.db, uid, hiddenNow.values(), now));
 
       // Queued in the same transaction, so a master fade never waits for a lookup nobody queued.
       for (const masterId of lookups) {

@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, not, or, sql } from "drizzle-orm";
 import { Router } from "express";
 import type { Db } from "../db/client";
 import { hasDiscogsToken } from "../db/discogs-tokens";
+import { endPassesCoveredByFades } from "../db/decisions";
 import { isCoveredByFadeFor } from "../db/fades";
 import {
   discogsQueueJobs,
@@ -375,6 +376,8 @@ export function createFadeRouter(deps: FadeRouterDeps): Router {
 
     const settled =
       lookupStatus === "pending" ? await awaitLookup(uid, target) : { ...target, lookupStatus };
+    // A fade replaces the pass on every release it covers (once the lookup has found them).
+    endPassesCoveredByFades(deps.db, uid);
     res.json(describeFade(uid, settled.kind, settled.id, settled.lookupStatus));
   });
 

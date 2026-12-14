@@ -1,5 +1,6 @@
 import { and, inArray, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { isNotBlindBuyFor, isNotPassedFor, isPassedFor, passedIdsOf } from "../db/decisions";
 import { isNotFadedFor } from "../db/fades";
 import { isNotHiddenFor } from "../db/hidden";
 import { isNotMissing } from "../db/missing";
@@ -24,7 +25,7 @@ export const DECK_LIMIT_MAX = 100;
 export const SHUFFLE_RING = 2 ** 32;
 
 /** The params the deck reads itself; the rest are the filters `parseReleaseQuery` knows. */
-const DECK_PARAMS = ["sort", "start", "cursor", "limit", "page", "pageSize"];
+const DECK_PARAMS = ["sort", "start", "cursor", "limit", "page", "pageSize", "passed"];
 
 /** One sort key of a segment; never null inside its segment. The last key of a segment is the release id. */
 interface Key {
@@ -279,6 +280,8 @@ interface ParsedDeckQuery {
   sort: DeckSort;
   start: number | null;
   obtainableFirst: boolean;
+  /** The Revisit deck (`passed=only`): only passed releases. */
+  revisit: boolean;
   /** Every condition on `releases`: the collector's exclusions and the selection's filters. */
   where: SQL[];
   drivers: Driver[];
@@ -289,16 +292,27 @@ function parseSelection(
   query: Record<string, unknown>,
   uid: string,
   rarityHaveMax: number,
-): { where: SQL[]; drivers: Driver[]; obtainableFirst: boolean } | { error: string } {
+): { where: SQL[]; drivers: Driver[]; obtainableFirst: boolean; revisit: boolean } | { error: string } {
+  if (query.passed !== undefined && query.passed !== "only") return { error: "passed must be only" };
+  // The Revisit deck: the passed releases of the selection, led by the collector's passes.
+  const revisit = query.passed === "only";
   const filterQuery = Object.fromEntries(Object.entries(query).filter(([name]) => !DECK_PARAMS.includes(name)));
   const parsed = parseReleaseQuery({ query: filterQuery as never }, rarityHaveMax, uid);
   if ("error" in parsed) return parsed;
   const { filters, combinations } = parsed.query;
   return {
-    // Passed releases and blind buys join these in fader-ui#167.
-    where: [isNotMissing, isNotFadedFor(uid), isNotHiddenFor(uid), ...filters, ...(combinations ? [combinations] : [])],
-    drivers: driversOf(filterQuery, uid),
+    where: [
+      isNotMissing,
+      isNotFadedFor(uid),
+      isNotHiddenFor(uid),
+      isNotBlindBuyFor(uid),
+      revisit ? isPassedFor(uid) : isNotPassedFor(uid),
+      ...filters,
+      ...(combinations ? [combinations] : []),
+    ],
+    drivers: [...driversOf(filterQuery, uid), ...(revisit ? [{ ids: passedIdsOf(uid) }] : [])],
     obtainableFirst: query.obtainableFirst === "true",
+    revisit,
   };
 }
 
@@ -358,7 +372,7 @@ export function readDeck(
   const sorted = segmentsFor(sort, start ?? 0, rarityHaveMax);
   const segments = obtainableFirst ? withObtainability(sorted) : sorted;
   // A cursor only makes sense for the order it was read in; the filters may change under it.
-  const order = `${sort}|${start ?? ""}|${obtainableFirst ? "obtainable" : ""}`;
+  const order = `${sort}|${start ?? ""}|${obtainableFirst ? "obtainable" : ""}${parsed.query.revisit ? "|passed" : ""}`;
 
   let from = { segment: 0, values: null as KeyValues | null };
   if (cursor) {
