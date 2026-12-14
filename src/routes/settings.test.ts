@@ -29,6 +29,7 @@ function asUser(app: Express, uid: string) {
   return {
     get: (url: string) => agent.get(url).set(auth),
     patch: (url: string) => agent.patch(url).set(auth),
+    put: (url: string) => agent.put(url).set(auth),
   };
 }
 
@@ -140,6 +141,69 @@ describe("settings", () => {
 
       expect((await asUser(app, "u1").get("/settings")).body).toEqual({ theme: "light", rarityHaveMax: 1000 });
       expect(db.select().from(userSettings).all()).toHaveLength(2);
+    });
+  });
+
+  describe("last selection", () => {
+    it("is empty for a user who never browsed, without storing anything", async () => {
+      const res = await asUser(app, "u1").get("/settings/last-selection");
+
+      expect(res.status).toBe(200);
+      expect(res.headers["cache-control"]).toBe("no-store");
+      expect(res.body).toEqual({ query: "" });
+      expect(db.select().from(userSettings).all()).toEqual([]);
+    });
+
+    it("stores the query, dropping a leading ?, and gives it back", async () => {
+      const put = await asUser(app, "u1")
+        .put("/settings/last-selection")
+        .send({ query: "?genre=Jazz&sort=-rating" });
+
+      expect(put.status).toBe(200);
+      expect(put.body).toEqual({ query: "genre=Jazz&sort=-rating" });
+      expect((await asUser(app, "u1").get("/settings/last-selection")).body).toEqual({
+        query: "genre=Jazz&sort=-rating",
+      });
+    });
+
+    it("replaces the query, also with an empty one", async () => {
+      await asUser(app, "u1").put("/settings/last-selection").send({ query: "genre=Jazz" });
+      await asUser(app, "u1").put("/settings/last-selection").send({ query: "" });
+
+      expect((await asUser(app, "u1").get("/settings/last-selection")).body).toEqual({ query: "" });
+      expect(db.select().from(userSettings).all()).toHaveLength(1);
+    });
+
+    it("leaves the other settings as they are, and they leave it", async () => {
+      await asUser(app, "u1").patch("/settings").send({ theme: "light" });
+      await asUser(app, "u1").put("/settings/last-selection").send({ query: "style=Dub" });
+      await asUser(app, "u1").patch("/settings").send({ rarityHaveMax: 50 });
+
+      expect((await asUser(app, "u1").get("/settings")).body).toEqual({ theme: "light", rarityHaveMax: 50 });
+      expect((await asUser(app, "u1").get("/settings/last-selection")).body).toEqual({ query: "style=Dub" });
+    });
+
+    it("keeps one user's selection away from another's", async () => {
+      await asUser(app, "u1").put("/settings/last-selection").send({ query: "style=Dub" });
+
+      expect((await asUser(app, "u2").get("/settings/last-selection")).body).toEqual({ query: "" });
+    });
+
+    it.each([[undefined], [null], [5], [["a"]]])("rejects the query %j", async (query) => {
+      const res = await asUser(app, "u1").put("/settings/last-selection").send({ query });
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: "query must be a string" });
+      expect(db.select().from(userSettings).all()).toEqual([]);
+    });
+
+    it("rejects a query longer than 4096 characters", async () => {
+      const res = await asUser(app, "u1")
+        .put("/settings/last-selection")
+        .send({ query: `q=${"a".repeat(4095)}` });
+
+      expect(res.status).toBe(400);
+      expect(db.select().from(userSettings).all()).toEqual([]);
     });
   });
 });

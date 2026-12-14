@@ -394,6 +394,11 @@ export const userSettings = sqliteTable("user_settings", {
   uid: text("uid").primaryKey(),
   theme: text("theme").$type<Theme>().notNull().default(DEFAULT_THEME),
   rarityHaveMax: integer("rarity_have_max").notNull().default(DEFAULT_RARITY_HAVE_MAX),
+  /**
+   * The Explore query the user last browsed (without `?`, page, open release or Shuffle start),
+   * where `/explore` with no params takes them back to; empty for every release.
+   */
+  lastSelection: text("last_selection").notNull().default(""),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
 });
 

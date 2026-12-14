@@ -186,6 +186,10 @@ _Avoid_: Login, credentials, cookie jar
 A filter a collector kept on Explore: a name and the Explore URL query (without the page, sort kept). Per collector, unique on the query, no cap. Stored in `saved_filters` and carried over by the dump import, like fades.
 _Avoid_: Preset, bookmark
 
+**Last selection**:
+The Explore URL query a collector last browsed (without the page, the open release, the scrape view and the Shuffle start), where `/explore` with no params takes them back to. One per collector, replaced on every change; empty means every release. Stored in `user_settings.last_selection`, read and written through `/settings/last-selection`, and carried over by the dump import with the other settings.
+_Avoid_: Last filter, session
+
 **Scrape**:
 A named list of `Artist - Title` lines a collector uploaded (a shop's stock, say), matched to releases when both the artist and the title are the same after ignoring case, accents and punctuation. A line that fits several pressings takes all of them; a line that matches nothing is kept as unmatched. Per collector, unique on the name; Explore filters by it and shows the unmatched lines. The matched releases are shared catalogue rows, so enriching them benefits every collector. Stored in `scrapes`, `scrape_releases` and `scrape_unmatched`, and carried over by the dump import.
 

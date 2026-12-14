@@ -3,9 +3,13 @@ import { Router } from "express";
 import type { Db } from "../db/client";
 import { DEFAULT_RARITY_HAVE_MAX, DEFAULT_THEME, THEMES, userSettings } from "../db/schema";
 import type {
+  LastSelectionDto,
   SettingsDto,
   UpdateSettingsRequestDto,
 } from "../dto/settings.dto";
+
+/** The longest Explore query kept as the last selection. */
+export const MAX_LAST_SELECTION_LENGTH = 4096;
 
 export interface SettingsRouterDeps {
   db: Db;
@@ -80,6 +84,42 @@ export function createSettingsRouter(deps: SettingsRouterDeps): Router {
       .run();
 
     res.json(next);
+  });
+
+  router.get("/last-selection", (req, res) => {
+    const row = deps.db
+      .select({ lastSelection: userSettings.lastSelection })
+      .from(userSettings)
+      .where(eq(userSettings.uid, req.user!.uid))
+      .get();
+    const body: LastSelectionDto = { query: row?.lastSelection ?? "" };
+    res.set("Cache-Control", "no-store").json(body);
+  });
+
+  router.put("/last-selection", (req, res) => {
+    const query = (req.body as { query?: unknown } | undefined)?.query;
+    if (typeof query !== "string") {
+      res.status(400).json({ error: "query must be a string" });
+      return;
+    }
+    const lastSelection = query.startsWith("?") ? query.slice(1) : query;
+    if (lastSelection.length > MAX_LAST_SELECTION_LENGTH) {
+      res.status(400).json({
+        error: `query must be at most ${MAX_LAST_SELECTION_LENGTH} characters`,
+      });
+      return;
+    }
+    const updatedAt = new Date();
+    deps.db
+      .insert(userSettings)
+      .values({ uid: req.user!.uid, lastSelection, updatedAt })
+      .onConflictDoUpdate({
+        target: userSettings.uid,
+        set: { lastSelection, updatedAt },
+      })
+      .run();
+    const body: LastSelectionDto = { query: lastSelection };
+    res.json(body);
   });
 
   return router;

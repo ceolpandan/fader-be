@@ -9,3 +9,11 @@ export interface SettingsDto {
 
 /** Any subset of the settings; the ones left out stay as they are. */
 export type UpdateSettingsRequestDto = Partial<SettingsDto>;
+
+/**
+ * The Explore query the user last browsed, without the leading `?`; empty when they never browsed
+ * or last cleared every filter. `/explore` with no params opens it.
+ */
+export interface LastSelectionDto {
+  query: string;
+}
