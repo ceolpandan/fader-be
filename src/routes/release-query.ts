@@ -273,6 +273,9 @@ export function parseReleaseQuery(
   }
   const obtainableFirst = obtainableFirstParam === "true";
 
+  const everyVersionVinyl = req.query.everyVersionVinyl;
+  if (everyVersionVinyl !== undefined && everyVersionVinyl !== "true") return { error: "everyVersionVinyl must be true" };
+
   const scrape = parseOptionalInt(req.query.scrape, "scrape");
   if (scrape.error) return { error: scrape.error };
 
@@ -362,6 +365,8 @@ export function parseReleaseQuery(
 
   // Obtainable first is for finding another way to music whose vinyl is dear, so it lists vinyl only.
   if (obtainableFirst) filters.push(hasAny("format", ["Vinyl"]));
+
+  if (everyVersionVinyl === "true") filters.push(sql`${releases.everyVersionVinyl} = 1`);
 
   const combinations = combinationFilters.length > 0 ? sql`(${sql.join(combinationFilters, sql` AND `)})` : null;
 

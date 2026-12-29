@@ -84,6 +84,12 @@ export const releases = sqliteTable(
      * `refreshObtainability` after an import and `refreshReleaseObtainability` after a fetch.
      */
     obtainability: integer("obtainability").notNull().default(2),
+    /**
+     * Whether this release and every other stored version under its master is on vinyl and nothing
+     * else. Kept by `refreshEveryVersionVinyl` after an import and
+     * `refreshReleaseEveryVersionVinyl` after a fetch.
+     */
+    everyVersionVinyl: integer("every_version_vinyl", { mode: "boolean" }).notNull().default(false),
     trackCount: integer("track_count").generatedAlwaysAs(sql`json_array_length(tracklist)`, { mode: "virtual" }),
     artistSort: text("artist_sort").generatedAlwaysAs(sql`json_extract(artists, '$[0].name')`, { mode: "virtual" }),
     formatSort: text("format_sort").generatedAlwaysAs(sql`json_extract(formats, '$[0].name')`, { mode: "virtual" }),
@@ -379,7 +385,12 @@ export const discogsQueueJobs = sqliteTable("discogs_queue_jobs", {
   errorMessage: text("error_message"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
-});
+}, (table) => [
+  // Serves the claim of a lane's next job, in the order it is taken.
+  index("discogs_queue_jobs_claim_idx").on(table.uid, table.status, sql`${table.priority} DESC`, table.id),
+  // Serves a run's progress and its "anything left?" checks.
+  index("discogs_queue_jobs_run_idx").on(table.runId, table.status),
+]);
 
 export type FadeKind = "master" | "release";
 

@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { refreshReleaseEveryVersionVinyl } from "../db/every-version-vinyl";
 import { refreshReleaseObtainability } from "../db/obtainability";
 import { discogsTokens, enrichmentNotFound, enrichmentRuns, releaseRaw, releases } from "../db/schema";
 import type { ReleaseDetailPayload } from "../db/schema";
@@ -49,6 +50,7 @@ export function createReleaseDetailHandler(deps: ReleaseDetailHandlerDeps): JobH
       const previousMasterId = masterIdOf(deps.db, row.id!);
       deps.db.insert(releases).values(row).onConflictDoUpdate({ target: releases.id, set: row }).run();
       refreshReleaseObtainability(deps.db.$client, row.id!, previousMasterId);
+      refreshReleaseEveryVersionVinyl(deps.db.$client, row.id!, previousMasterId);
       storeRaw(deps.db, raw, row.enrichedAt!);
     });
   };
@@ -113,6 +115,7 @@ function markMissing(db: Db, runId: string, releaseId: number): void {
   db.transaction(() => {
     db.update(releases).set({ missingAt: new Date() }).where(eq(releases.id, releaseId)).run();
     refreshReleaseObtainability(db.$client, releaseId, null);
+    refreshReleaseEveryVersionVinyl(db.$client, releaseId, null);
     if (db.select({ id: enrichmentRuns.id }).from(enrichmentRuns).where(eq(enrichmentRuns.id, runId)).get()) {
       db.insert(enrichmentNotFound).values({ runId, releaseId }).onConflictDoNothing().run();
     }

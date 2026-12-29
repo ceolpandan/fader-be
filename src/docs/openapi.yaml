@@ -58,6 +58,7 @@ paths:
         - $ref: "#/components/parameters/MinVersions"
         - $ref: "#/components/parameters/MaxVersions"
         - $ref: "#/components/parameters/ObtainableFirst"
+        - $ref: "#/components/parameters/EveryVersionVinyl"
         - $ref: "#/components/parameters/Passed"
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/ScrapeFilter"
@@ -149,6 +150,7 @@ paths:
         - $ref: "#/components/parameters/MinVersions"
         - $ref: "#/components/parameters/MaxVersions"
         - $ref: "#/components/parameters/ObtainableFirst"
+        - $ref: "#/components/parameters/EveryVersionVinyl"
         - $ref: "#/components/parameters/Passed"
         - $ref: "#/components/parameters/Search"
         - $ref: "#/components/parameters/ScrapeFilter"
@@ -2388,6 +2390,14 @@ components:
         remaster or a later vinyl, then the rest (including releases without a master). CDr,
         unofficial and missing versions do not count, nor does the release's own format. Only
         stored releases are looked at. As a filter it also narrows an enrichment run.
+      schema: { type: string, enum: ["true"] }
+    EveryVersionVinyl:
+      name: everyVersionVinyl
+      in: query
+      description: >
+        true keeps only releases on vinyl and nothing else whose master has no stored version on
+        another medium. Box Set and All Media are packaging, not a medium. Missing and unofficial
+        versions do not count against a master. Only stored releases are looked at.
       schema: { type: string, enum: ["true"] }
     Passed:
       name: passed
