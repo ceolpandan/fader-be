@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, notInArray, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { discogsQueueJobs, type QueueJobPayloadMap, type QueueJobType } from "../db/schema";
 import { DiscogsAuthError, DiscogsServerError, DiscogsTransientError } from "../discogs-client";
@@ -311,19 +311,29 @@ if (this.started && this.hasPending(uid)) this.scheduleTick(uid, lane, PACING_MS
 
   private claimNextJob(uid: string): QueueJobRow | null {
     const now = Date.now();
-    const pending = this.db
-      .select()
-      .from(discogsQueueJobs)
-      .where(and(eq(discogsQueueJobs.status, "pending"), eq(discogsQueueJobs.uid, uid)))
-      .orderBy(desc(discogsQueueJobs.priority), asc(discogsQueueJobs.id))
-      .all();
+    const backingOff = [...this.backoffUntil].filter(([, until]) => until > now).map(([id]) => id);
+    // Only the job to run is read: a lane can have hundreds of thousands pending.
+    const firstReady = (extra?: SQL) =>
+      this.db
+        .select()
+        .from(discogsQueueJobs)
+        .where(
+          and(
+            eq(discogsQueueJobs.status, "pending"),
+            eq(discogsQueueJobs.uid, uid),
+            notInArray(discogsQueueJobs.id, backingOff),
+            extra,
+          ),
+        )
+        .orderBy(desc(discogsQueueJobs.priority), asc(discogsQueueJobs.id))
+        .limit(1)
+        .get();
 
-    const ready = pending.filter((job) => (this.backoffUntil.get(job.id) ?? 0) <= now);
-    let eligible = ready[0];
+    let eligible = firstReady();
     const lane = this.lane(uid);
     if (eligible?.priority === SCAN_PRIORITY && lane.scanStreak >= SCAN_BURST) {
       // Only work below the scan gets the turn: a search or a sync outranks it and has already been taken.
-      eligible = ready.find((job) => job.priority < SCAN_PRIORITY) ?? eligible;
+      eligible = firstReady(lt(discogsQueueJobs.priority, SCAN_PRIORITY)) ?? eligible;
     }
     if (!eligible) return null;
     lane.scanStreak = eligible.priority === SCAN_PRIORITY ? lane.scanStreak + 1 : 0;

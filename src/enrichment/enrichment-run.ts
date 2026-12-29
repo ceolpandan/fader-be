@@ -293,7 +293,14 @@ export function notFoundReleases(
 /** Queue listener: a run whose last job has settled is done. */
 export function finishRunWhenSettled(db: Db, job: { type: string; runId: string }): void {
   if (job.type !== "release_detail") return;
-  if (runProgress(db, job.runId).remaining > 0) return;
+  // Asked after every job, so it stops at the first one left instead of counting the run.
+  const unfinished = db
+    .select({ id: discogsQueueJobs.id })
+    .from(discogsQueueJobs)
+    .where(and(eq(discogsQueueJobs.runId, job.runId), inArray(discogsQueueJobs.status, ["pending", "processing"])))
+    .limit(1)
+    .get();
+  if (unfinished) return;
   db.update(enrichmentRuns)
     .set({ status: "done", finishedAt: new Date() })
     .where(and(eq(enrichmentRuns.id, job.runId), eq(enrichmentRuns.status, "running")))

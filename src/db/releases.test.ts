@@ -60,6 +60,7 @@ describe("releases table", () => {
       missingAt: null,
       versionCount: 1,
       obtainability: 2,
+      everyVersionVinyl: false,
       artistSort: "The Persuader",
       formatSort: "Vinyl",
       // (732194 * 2654435761) mod 2^32: the release's place on the Shuffle ring.

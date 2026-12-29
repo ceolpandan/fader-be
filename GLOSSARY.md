@@ -28,6 +28,10 @@ _Avoid_: Edition count, master size
 How likely the music of a release can be had without buying that pressing, judged by the **other** versions under its master: **Digital** (one is on CD or File), else **Reissued** (one is a reissue, repress or remaster, or a vinyl of a later year), else **No sign** (also every release without a master), which is not proof there is no other way. CDr, unofficial and missing versions count for nothing, and neither do prices, tracklists, digital stores or the release's own formats. Stored on the release (`obtainability`) and worked out from stored releases only. `obtainableFirst=true` keeps vinyl and lists by it, the chosen sort applying within each level. See `docs/adr/0013-obtainability.md`.
 _Avoid_: Accessibility (that is WCAG), Availability (that is copies for sale), rarity (that is wants per have)
 
+**Every version on vinyl**:
+A release on vinyl and nothing else whose master has no stored version on another medium (a release without a master is its own only version). Box Set and All Media are packaging, not a medium; missing and unofficial versions count for nothing. Stored on the release (`every_version_vinyl`); `everyVersionVinyl=true` keeps only these.
+_Avoid_: Vinyl only (that is the Format filter or Obtainable first, which look at the release's own formats), vinyl exclusive
+
 **Shuffle**:
 The default order of Explore's deck: a fixed ring of every release, entered at a chosen start. Each release has a `shuffle_key`, a hash of its id spread over 0 to 2³²−1 (a generated column, indexed); a shuffle with start `s` lists the releases with `shuffle_key >= s` in key order, then wraps to those below `s`, and ends where it began. The same start always gives the same order, so a deck resumes from its URL; Explore picks a new start on a fresh visit and on Reshuffle, and keeps it across filter changes. Pages by cursor like the other deck orders. See fader-ui `docs/adr/0005-explore-is-a-deck.md`.
 _Avoid_: Random, randomise (nothing is drawn per request)

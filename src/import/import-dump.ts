@@ -6,6 +6,7 @@ import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import zlib from "node:zlib";
 import { rebuildFilterOptions } from "../db/filter-options";
+import { refreshEveryVersionVinyl } from "../db/every-version-vinyl";
 import { refreshObtainability } from "../db/obtainability";
 import { refreshVersionCounts } from "../db/version-counts";
 import { createReleaseParser, toReleaseRow, type DumpRelease } from "./release-xml";
@@ -134,6 +135,8 @@ export async function importDump(options: ImportOptions): Promise<ImportStats> {
     refreshVersionCounts(sqlite);
     log("Ranking obtainability per master");
     refreshObtainability(sqlite);
+    log("Finding masters with every version on vinyl");
+    refreshEveryVersionVinyl(sqlite);
     sqlite.exec("ANALYZE");
 
     if (options.carryOverFrom) stats.fadesCarried = carryOver(sqlite, options.carryOverFrom);

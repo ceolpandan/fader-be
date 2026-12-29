@@ -1,0 +1,2 @@
+CREATE INDEX `discogs_queue_jobs_claim_idx` ON `discogs_queue_jobs` (`uid`,`status`,"priority" DESC,`id`);--> statement-breakpoint
+CREATE INDEX `discogs_queue_jobs_run_idx` ON `discogs_queue_jobs` (`run_id`,`status`);

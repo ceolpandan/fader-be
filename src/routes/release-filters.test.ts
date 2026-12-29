@@ -8,6 +8,7 @@ import type { Express } from "express";
 import { eq, inArray } from "drizzle-orm";
 import { createDb, type Db } from "../db/client";
 import { rebuildFilterOptions } from "../db/filter-options";
+import { refreshEveryVersionVinyl } from "../db/every-version-vinyl";
 import { refreshVersionCounts } from "../db/version-counts";
 import { fades, releases } from "../db/schema";
 import { DiscogsQueue } from "../queue/discogs-queue";
@@ -298,6 +299,24 @@ describe("the selection filters and GET /releases/filter-options", () => {
       expect(db.select({ n: releases.versionCount }).from(releases).where(eq(releases.id, 1)).get()).toEqual({ n: 1 });
     });
 
+    describe("everyVersionVinyl", () => {
+      it("keeps releases whose master has no stored version on another medium", async () => {
+        seedRelease(1, "Only pressing", { formats: format("Vinyl") });
+        seedRelease(2, "Box", { formats: [...format("Box Set"), ...format("Vinyl")] });
+        seedRelease(3, "Has a CD version", { formats: format("Vinyl"), masterId: 30 });
+        seedRelease(4, "The CD version", { formats: format("CD"), masterId: 30 });
+        seedRelease(5, "Two pressings", { formats: format("Vinyl"), masterId: 50 });
+        seedRelease(6, "Second pressing", { formats: format("Vinyl"), masterId: 50 });
+        seedRelease(7, "Bundle", { formats: [...format("Vinyl"), ...format("CD")] });
+        refreshEveryVersionVinyl(db.$client);
+
+        const res = await list("everyVersionVinyl=true");
+
+        expect(titles(res.body)).toEqual(["Box", "Only pressing", "Second pressing", "Two pressings"]);
+        expect(res.body.total).toBe(4);
+      });
+    });
+
     describe("obtainableFirst", () => {
       const vinyl = format("Vinyl");
 
@@ -393,6 +412,7 @@ describe("the selection filters and GET /releases/filter-options", () => {
       ["maxVersions=1.5", "maxVersions must be a non-negative integer"],
       ["minVersions=5&maxVersions=2", "minVersions cannot be above maxVersions"],
       ["obtainableFirst=false", "obtainableFirst must be true"],
+      ["everyVersionVinyl=false", "everyVersionVinyl must be true"],
     ])("400s on %s", async (query, message) => {
       const res = await list(`${query}`);
       expect(res.status).toBe(400);
