@@ -1,7 +1,6 @@
 import type { Db } from "../db/client";
 import { previewRun, type RunPreview, type RunScopeError } from "../enrichment/enrichment-run";
 import { countDeck, readDeck, type ReleaseCountResult, type ReleaseDeckResult } from "./deck";
-import { rarityHaveMaxOf } from "../routes/settings";
 
 /**
  * The slow read queries: full scans of the releases table (LIKE '%word%', json_each, counts).
@@ -11,7 +10,7 @@ import { rarityHaveMaxOf } from "../routes/settings";
  */
 
 function releaseDeck(db: Db, input: { query: Record<string, unknown>; uid: string }): ReleaseDeckResult {
-  return readDeck(db, input.query, input.uid, rarityHaveMaxOf(db, input.uid));
+  return readDeck(db, input.query, input.uid);
 }
 
 function countReleases(db: Db, input: { query: Record<string, unknown>; uid: string }): ReleaseCountResult {

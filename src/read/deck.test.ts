@@ -8,7 +8,6 @@ import { fades, releases, scrapeReleases, scrapes } from "../db/schema";
 import { countDeck, readDeck } from "./deck";
 
 const UID = "u1";
-const RARITY_HAVE_MAX = 50;
 
 describe("deck reads", () => {
   let dbPath: string;
@@ -64,7 +63,7 @@ describe("deck reads", () => {
     const narrow: boolean[] = [];
     let cursor: string | undefined;
     for (let batch = 0; batch < 100; batch++) {
-      const result = readDeck(db, { ...query, limit: String(limit), ...(cursor ? { cursor } : {}) }, UID, RARITY_HAVE_MAX, { window, leads });
+      const result = readDeck(db, { ...query, limit: String(limit), ...(cursor ? { cursor } : {}) }, UID, { window, leads });
       if ("error" in result) throw new Error(result.error);
       ids.push(...result.deck.items.map((item) => item.id));
       if (!result.deck.nextCursor) return { ids, narrow };

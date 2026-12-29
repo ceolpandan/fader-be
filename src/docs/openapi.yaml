@@ -68,8 +68,7 @@ paths:
           description: >
             shuffle walks the Shuffle ring (see start). -versions lists the most versions first.
             -rarity ranks by wants per have (wants / max(haves, 1)), ties to the more wanted;
-            releases with no haves and wants known, or with more haves than the user's
-            rarityHaveMax setting, come last. -rating lists the best rated first and unrated
+            releases with no haves and wants known come last. -rating lists the best rated first and unrated
             releases last. -year and year list by year, releases with no year last. With
             obtainableFirst, the order runs once per obtainability level.
           schema:
@@ -3198,18 +3197,12 @@ components:
 
     SettingsDto:
       type: object
-      required: [theme, rarityHaveMax]
+      required: [theme]
       properties:
         theme:
           type: string
           enum: [light, dark]
           description: The colour theme of the app. Dark until the user picks light.
-        rarityHaveMax:
-          type: integer
-          minimum: 1
-          description: >
-            The most haves a release can have and still be ranked by sort=-rarity. 1000 until the
-            user changes it.
 
     UpdateSettingsRequestDto:
       type: object
@@ -3218,9 +3211,6 @@ components:
         theme:
           type: string
           enum: [light, dark]
-        rarityHaveMax:
-          type: integer
-          minimum: 1
 
     LastSelectionDto:
       type: object

@@ -7,7 +7,7 @@ import os from "node:os";
 import type { Express } from "express";
 import { eq } from "drizzle-orm";
 import { createDb, type Db } from "../db/client";
-import { fades, hiddenReleases, releases, userSettings } from "../db/schema";
+import { fades, hiddenReleases, releases } from "../db/schema";
 import { DiscogsQueue } from "../queue/discogs-queue";
 import { createApp } from "../app";
 
@@ -261,14 +261,13 @@ describe("GET /releases/deck and /releases/count", () => {
     });
 
     it("lists the rarest first, ties to the more wanted, with unranked releases last", async () => {
-      db.insert(userSettings).values({ uid: "test-uid", rarityHaveMax: 10, updatedAt: new Date() }).run();
       seedRelease(1, { haveCount: 2, wantCount: 4 }); // 2 wants per have
       seedRelease(2, { haveCount: 0, wantCount: 5 }); // 5
       seedRelease(3, { haveCount: 4, wantCount: 8 }); // 2, more wanted than 1
-      seedRelease(4, { haveCount: 50, wantCount: 500 }); // above the ceiling: unranked
+      seedRelease(4, { haveCount: 50, wantCount: 500 }); // 10, however many have it
       seedRelease(5); // not enriched: unranked
 
-      expect(await readAll("sort=-rarity", 2)).toEqual([2, 3, 1, 4, 5]);
+      expect(await readAll("sort=-rarity", 2)).toEqual([4, 2, 3, 1, 5]);
     });
 
     it("puts obtainable first ahead of the sort, vinyl only", async () => {
