@@ -48,7 +48,7 @@ const id = (isDesc = false) => key(sql`${releases.id}`, isDesc);
 /** Releases with no value for the sort key come last, by id (the primary key, so a plain rowid walk). */
 const tail = (where: SQL): Segment => ({ where: [where], keys: [id()] });
 
-function segmentsFor(sort: DeckSort, start: number, rarityHaveMax: number): Segment[] {
+function segmentsFor(sort: DeckSort, start: number): Segment[] {
   switch (sort) {
     case "shuffle": {
       // The ring from the start to its end, then from its beginning back up to the start.
@@ -78,14 +78,11 @@ function segmentsFor(sort: DeckSort, start: number, rarityHaveMax: number): Segm
       ];
     case "-rarity": {
       // Wants per have, the expression `releases_deck_rarity_idx` stores; ties go to the more wanted.
-      // Releases without haves and wants, or with more haves than the collector's ceiling, are unranked.
-      const ranked = sql`(${releases.haveCount} IS NOT NULL AND ${releases.wantCount} IS NOT NULL AND ${releases.haveCount} <= ${rarityHaveMax})`;
+      // Releases without haves and wants are unranked.
+      const ranked = sql`(${releases.haveCount} IS NOT NULL AND ${releases.wantCount} IS NOT NULL)`;
       return [
         {
-          // The unary + keeps the ceiling off releases_have_count_idx, which the planner would otherwise
-          // prefer, sorting a million rows; the partial index implies the other two terms.
           where: [sql`${releases.haveCount} IS NOT NULL`, sql`${releases.wantCount} IS NOT NULL`],
-          filter: [sql`+${releases.haveCount} <= ${rarityHaveMax}`],
           keys: [
             key(sql`(${releases.wantCount} * 1.0 / MAX(${releases.haveCount}, 1))`, true),
             key(sql`${releases.wantCount}`, true),
@@ -348,7 +345,6 @@ export function readDeck(
   db: Db,
   query: Record<string, unknown>,
   uid: string,
-  rarityHaveMax: number,
   /** For tests: a smaller window, or no leads (a plain index walk). */
   options: { window?: number; leads?: boolean } = {},
 ): ReleaseDeckResult {
@@ -367,7 +363,7 @@ export function readDeck(
   const drivers = options.leads === false ? [] : parsed.query.drivers;
   const window = options.window ?? DECK_WINDOW;
 
-  const sorted = segmentsFor(sort, start ?? 0, rarityHaveMax);
+  const sorted = segmentsFor(sort, start ?? 0);
   const segments = obtainableFirst ? withObtainability(sorted) : sorted;
   // A cursor only makes sense for the order it was read in; the filters may change under it.
   const order = `${sort}|${start ?? ""}|${obtainableFirst ? "obtainable" : ""}${parsed.query.revisit ? "|passed" : ""}`;

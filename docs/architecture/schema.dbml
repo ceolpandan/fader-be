@@ -24,9 +24,11 @@ table releases {
   missing_at integer
   version_count integer [not null, default: 1]
   obtainability integer [not null, default: 2]
+  every_version_vinyl integer [not null, default: 0]
   track_count integer
   artist_sort text
   format_sort text
+  shuffle_key integer
 
   indexes {
     master_id [name: 'releases_master_id_idx']
@@ -38,6 +40,9 @@ table releases {
     (country, id) [name: 'releases_country_idx']
     (version_count, id) [name: 'releases_version_count_idx']
     (rating_average, rating_average, id) [name: 'releases_rating_idx']
+    (shuffle_key, id) [name: 'releases_shuffle_key_idx']
+    (rating_average, id) [name: 'releases_deck_rating_idx']
+    (want_count, have_count, want_count, id) [name: 'releases_deck_rarity_idx']
     (num_for_sale, num_for_sale, id) [name: 'releases_num_for_sale_idx']
     (have_count, id) [name: 'releases_have_count_idx']
   }
@@ -162,12 +167,17 @@ table discogs_queue_jobs {
   error_message text
   created_at integer [not null]
   updated_at integer [not null]
+
+  indexes {
+    (uid, status, priority, id) [name: 'discogs_queue_jobs_claim_idx']
+    (run_id, status) [name: 'discogs_queue_jobs_run_idx']
+  }
 }
 
 table user_settings {
   uid text [pk, not null]
   theme text [not null, default: 'dark']
-  rarity_have_max integer [not null, default: 1000]
+  last_selection text [not null, default: '']
   updated_at integer [not null]
 }
 
@@ -267,6 +277,37 @@ table fades {
 
   indexes {
     (uid, kind, id) [pk]
+  }
+}
+
+table passes {
+  uid text [not null]
+  release_id integer [not null]
+  created_at integer [not null]
+
+  indexes {
+    (uid, release_id) [pk]
+  }
+}
+
+table blind_buys {
+  uid text [not null]
+  release_id integer [not null]
+  created_at integer [not null]
+
+  indexes {
+    (uid, release_id) [pk]
+  }
+}
+
+table history {
+  uid text [not null]
+  release_id integer [not null]
+  viewed_at integer [not null]
+
+  indexes {
+    (uid, release_id) [pk]
+    (uid, viewed_at, release_id) [name: 'history_uid_viewed_idx']
   }
 }
 
